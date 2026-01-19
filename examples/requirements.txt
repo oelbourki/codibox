@@ -1,0 +1,14 @@
+# Requirements for codibox examples
+
+# Core package (install from parent directory)
+# pip install -e ../codibox
+
+# Streamlit dashboard
+streamlit>=1.28.0
+
+# Data processing
+pandas>=2.0.0
+
+# Note: The Docker container needs these packages installed:
+# pandas, matplotlib, seaborn, jupyter, nbconvert, ipynb-py-convert
+# Run: docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
