@@ -1,73 +1,264 @@
 # Codibox - Safe Code Execution Package
 
-A reusable Python package for executing code in Docker containers and extracting charts/images.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## 🎯 Purpose
+A reusable Python package for executing Python code in Docker containers or on the host machine, with automatic chart/image extraction and result processing.
 
-This package extracts the core functionality of executing Python code in Docker and extracting results. It's designed to be:
+## 🎯 Features
 
-- **Reusable** across different projects
-- **Configurable** for different use cases
-- **Standalone** - works independently
-- **Well-tested** and documented
+- **Dual Backend Support**: Choose between Docker (secure, isolated) or Host (fast, direct execution)
+- **Automatic Image Extraction**: Automatically finds and extracts charts/images from code execution
+- **Markdown Processing**: Converts notebook output to markdown with embedded images
+- **CSV File Extraction**: Automatically extracts generated CSV/Excel files
+- **Dependency Management**: Auto-installs required packages for host mode
+- **Error Handling**: Comprehensive error handling with fallbacks
+- **Backward Compatible**: `DockerCodeExecutor` alias maintained for existing code
 
 ## 📦 Installation
 
-```bash
-# Install as package
-pip install -e ./codibox
+### From PyPI (Recommended)
 
-# Or use directly
-import sys
-sys.path.insert(0, './codibox')
-from codibox import DockerCodeExecutor
+```bash
+pip install codibox
+```
+
+### From Source
+
+```bash
+# Clone the repository
+git clone https://github.com/otmane-elbourki/codibox.git
+cd codibox
+
+# Install in editable mode
+pip install -e .
+```
+
+### Development Installation
+
+```bash
+pip install -e ".[dev]"
 ```
 
 ## 🚀 Quick Start
 
-### Basic Usage
+### Docker Backend (Default - Secure)
 
 ```python
-from codibox import DockerCodeExecutor
+from codibox import CodeExecutor
 
-# Initialize executor
-executor = DockerCodeExecutor(container_name="sandbox")
+# Initialize executor with Docker backend
+executor = CodeExecutor(backend="docker", container_name="sandbox")
 
 # Execute code
 result = executor.execute(
     code="""
     import matplotlib.pyplot as plt
-    import pandas as pd
+    import numpy as np
     
-    # Create sample data
-    data = [1, 2, 3, 4, 5]
+    x = np.linspace(0, 10, 100)
+    y = np.sin(x)
     
-    # Create chart
     plt.figure(figsize=(10, 6))
-    plt.plot(data)
-    plt.title('Sample Chart')
+    plt.plot(x, y, label='sin(x)')
+    plt.title('Sine Wave')
     plt.savefig('temp_code_files/chart.png')
-    plt.show()
+    plt.close()
     """
 )
 
 # Check results
 if result.success:
-    print("✅ Execution successful!")
-    print(f"📊 Found {len(result.images)} images")
-    print(f"📄 Markdown length: {len(result.markdown)} characters")
-    
-    # Access images
-    for img_path in result.images:
-        print(f"  - {img_path}")
+    print(f"✅ Success! Generated {len(result.images)} images")
+    for img in result.images:
+        print(f"  📊 {img}")
+    print(f"📄 Markdown: {result.markdown[:100]}...")
 else:
-    print(f"❌ Execution failed: {result.stderr}")
+    print(f"❌ Failed: {result.stderr}")
 ```
+
+### Host Backend (Fast - Direct Execution)
+
+```python
+from codibox import CodeExecutor
+
+# Initialize executor with Host backend (fast mode)
+executor = CodeExecutor(backend="host", auto_install_deps=True)
+
+# Execute code (same API as Docker backend)
+result = executor.execute(
+    code="""
+    import matplotlib.pyplot as plt
+    import numpy as np
+    
+    x = np.linspace(0, 10, 100)
+    y = np.cos(x)
+    
+    plt.figure(figsize=(10, 6))
+    plt.plot(x, y)
+    plt.title('Cosine Wave')
+    plt.savefig('temp_code_files/cosine.png')
+    plt.close()
+    """
+)
+
+# Results work the same way
+print(f"Images: {result.images}")
+print(f"Success: {result.success}")
+```
+
+### Backward Compatibility
+
+```python
+# Old code still works!
+from codibox import DockerCodeExecutor
+
+executor = DockerCodeExecutor(container_name="sandbox")
+result = executor.execute(code="...")
+```
+
+## 📋 API Reference
+
+### `CodeExecutor`
+
+Main class for executing Python code with dual backend support.
+
+#### Initialization
+
+```python
+CodeExecutor(
+    backend: str = "docker",              # "docker" or "host"
+    container_name: str = "sandbox",      # Docker container name (docker only)
+    host_temp_dir: str = "/tmp",          # Temporary directory on host
+    image_output_dir: str = "temp_code_files",  # Directory for images
+    timeout: Optional[int] = 300,        # Execution timeout (seconds)
+    cleanup_on_error: bool = True,       # Cleanup on error
+    auto_setup: bool = False,             # Auto-setup Docker container (docker only)
+    auto_install_deps: bool = True,       # Auto-install dependencies (host only)
+)
+```
+
+#### Methods
+
+##### `execute(code, input_files=None, working_dir=None) -> ExecutionResult`
+
+Execute Python code and return results.
+
+**Parameters:**
+- `code` (str): Python code to execute
+- `input_files` (List[str], optional): Input files to copy to container/host
+- `working_dir` (str, optional): Working directory (default: `/home/sandboxuser` for Docker, temp dir for Host)
+
+**Returns:** `ExecutionResult` object
+
+##### `check_container() -> bool`
+
+Check if Docker container is running (Docker backend only).
+
+##### `get_container_status() -> Dict[str, Any]`
+
+Get detailed status of Docker container (Docker backend only).
+
+**Returns:** Dictionary with `exists`, `running`, `status`, `image`
+
+##### `setup_container(image_name="python_sandbox:latest", force_rebuild=False) -> bool`
+
+Set up Docker container by building image and starting container (Docker backend only).
+
+### `ExecutionResult`
+
+Result object returned by `execute()` method.
+
+```python
+@dataclass
+class ExecutionResult:
+    # Raw outputs
+    markdown: str                    # Raw markdown from notebook execution
+    success: bool                    # Whether execution succeeded
+    images: List[str]                # List of image file paths on host
+    csv_files: List[str]             # List of generated CSV/Excel files
+    stdout: Optional[str]            # Standard output
+    stderr: Optional[str]            # Standard error
+    execution_time: Optional[float]  # Execution time in seconds
+    
+    # Processed outputs
+    markdown_processed: Optional[str]      # Markdown with resolved image paths
+    markdown_with_images: Optional[str]    # Markdown with base64-embedded images
+    image_map: Optional[Dict[str, str]]    # Mapping: markdown_ref -> actual_path
+```
+
+### `ImageProcessor`
+
+Utility class for processing images from execution results.
+
+```python
+from codibox import ImageProcessor
+
+processor = ImageProcessor(image_base_dir="/tmp/temp_code_files")
+
+# Find all images
+images = processor.find_images()
+
+# Process markdown to embed images
+processed_markdown = processor.process_markdown(result.markdown)
+
+# Get HTML for all images
+html = processor.get_all_images_html()
+```
+
+## 🔧 Configuration Examples
+
+### Docker Backend Setup
+
+```python
+from codibox import CodeExecutor
+
+# Basic setup
+executor = CodeExecutor(backend="docker", container_name="sandbox")
+
+# Auto-setup container if not running
+executor = CodeExecutor(
+    backend="docker",
+    container_name="sandbox",
+    auto_setup=True  # Automatically builds/starts container
+)
+
+# Manual container setup
+executor = CodeExecutor(backend="docker")
+if not executor.check_container():
+    executor.setup_container()
+
+# Custom timeout
+executor = CodeExecutor(backend="docker", timeout=600)  # 10 minutes
+```
+
+### Host Backend Setup
+
+```python
+from codibox import CodeExecutor
+
+# Basic setup (auto-installs dependencies)
+executor = CodeExecutor(backend="host")
+
+# Disable auto-installation
+executor = CodeExecutor(
+    backend="host",
+    auto_install_deps=False  # You must install dependencies manually
+)
+
+# Custom temp directory
+executor = CodeExecutor(
+    backend="host",
+    host_temp_dir="/custom/tmp"
+)
+```
+
+## 📊 Usage Examples
 
 ### With Input Files
 
 ```python
-executor = DockerCodeExecutor(container_name="sandbox")
+executor = CodeExecutor(backend="docker")
 
 result = executor.execute(
     code="""
@@ -75,20 +266,24 @@ result = executor.execute(
     import matplotlib.pyplot as plt
     
     df = pd.read_csv('data.csv')
-    plt.hist(df['age'], bins=20)
-    plt.savefig('temp_code_files/age_distribution.png')
-    plt.show()
+    plt.hist(df['age'], bins=20, edgecolor='black')
+    plt.title('Age Distribution')
+    plt.savefig('temp_code_files/age_dist.png')
+    plt.close()
     """,
     input_files=["datasets/customer_data.csv"]
 )
+
+print(f"Generated {len(result.images)} charts")
+print(f"CSV files: {result.csv_files}")
 ```
 
-### Process Images
+### Processing Images
 
 ```python
-from codibox import ImageProcessor
+from codibox import CodeExecutor, ImageProcessor
 
-# Execute code
+executor = CodeExecutor(backend="host")
 result = executor.execute(code="...")
 
 # Process images
@@ -97,231 +292,106 @@ markdown_with_images = processor.process_markdown(result.markdown)
 
 # Or get all images as HTML
 images_html = processor.get_all_images_html()
+print(images_html)
 ```
 
-## 📋 API Reference
-
-### `DockerCodeExecutor`
-
-#### `__init__(container_name, host_temp_dir, image_output_dir, timeout, cleanup_on_error, auto_setup)`
-
-Initialize the executor.
-
-**Parameters:**
-- `container_name` (str): Docker container name (default: "sandbox")
-- `host_temp_dir` (str): Host temp directory (default: "/tmp")
-- `image_output_dir` (str): Image directory in container (default: "temp_code_files")
-- `timeout` (int, optional): Execution timeout in seconds (default: 300)
-- `cleanup_on_error` (bool): Cleanup on error (default: True)
-- `auto_setup` (bool): Automatically set up container if not running (default: False)
-
-#### `execute(code, input_files, working_dir) -> ExecutionResult`
-
-Execute Python code in Docker.
-
-**Parameters:**
-- `code` (str): Python code to execute
-- `input_files` (List[str], optional): Input files to copy to container
-- `working_dir` (str, optional): Working directory in container
-
-**Returns:**
-- `ExecutionResult` with:
-  - `markdown`: Execution markdown output
-  - `success`: Whether execution succeeded
-  - `images`: List of image file paths
-  - `csv_files`: List of generated CSV files
-  - `stdout`: Standard output
-  - `stderr`: Standard error
-  - `execution_time`: Execution time in seconds
-
-#### `check_container() -> bool`
-
-Check if Docker container is running.
-
-#### `get_container_status() -> Dict[str, Any]`
-
-Get detailed status of the Docker container.
-
-**Returns:**
-- Dictionary with: `exists`, `running`, `status`, `image`
-
-#### `setup_container(image_name, force_rebuild) -> bool`
-
-Set up the Docker container by building the image and starting the container.
-
-**Parameters:**
-- `image_name` (str): Docker image name (default: "python_sandbox:latest")
-- `force_rebuild` (bool): Rebuild image even if it exists (default: False)
-
-**Returns:**
-- `True` if setup successful, `False` otherwise
-
-#### `start_container() -> bool`
-
-Start an existing Docker container.
-
-**Returns:**
-- `True` if started successfully, `False` otherwise
-
-#### `stop_container() -> bool`
-
-Stop the Docker container.
-
-**Returns:**
-- `True` if stopped successfully, `False` otherwise
-
-#### `ensure_container_running() -> bool`
-
-Ensure the container is running. If not, try to start it or set it up.
-
-**Returns:**
-- `True` if container is running, `False` otherwise
-
-### `ImageProcessor`
-
-#### `__init__(image_base_dir)`
-
-Initialize image processor.
-
-#### `find_images() -> List[str]`
-
-Find all image files in base directory.
-
-#### `process_markdown(markdown) -> str`
-
-Replace markdown image references with HTML.
-
-#### `get_image_html(image_path) -> str`
-
-Get HTML for a specific image.
-
-## 🔧 Configuration
-
-### Custom Container
+### Accessing Processed Results
 
 ```python
-executor = DockerCodeExecutor(
-    container_name="my_custom_container",
-    host_temp_dir="/custom/tmp",
-    image_output_dir="charts"
-)
+result = executor.execute(code="...")
+
+# Raw markdown (with image references)
+print(result.markdown)
+
+# Processed markdown (with resolved paths)
+if result.markdown_processed:
+    print(result.markdown_processed)
+
+# Markdown with embedded base64 images
+if result.markdown_with_images:
+    print(result.markdown_with_images)
+
+# Image mapping
+if result.image_map:
+    for ref, path in result.image_map.items():
+        print(f"{ref} -> {path}")
 ```
 
-### Timeout Settings
+## 🐳 Docker Backend Details
 
-```python
-executor = DockerCodeExecutor(
-    container_name="sandbox",
-    timeout=600  # 10 minutes
-)
-```
+### Container Setup
 
-## 📊 Use Cases
+The Docker backend requires a running container. You can:
 
-### 1. Chart Generation Service
+1. **Auto-setup** (recommended for development):
+   ```python
+   executor = CodeExecutor(backend="docker", auto_setup=True)
+   ```
 
-```python
-class ChartService:
-    def __init__(self):
-        self.executor = DockerCodeExecutor()
-    
-    def generate_chart(self, code: str, data_file: str = None):
-        files = [data_file] if data_file else []
-        result = self.executor.execute(code, input_files=files)
-        return result
-```
+2. **Manual setup**:
+   ```python
+   executor = CodeExecutor(backend="docker")
+   executor.setup_container()
+   ```
 
-### 2. Code Testing Framework
+3. **Use existing container**:
+   ```python
+   executor = CodeExecutor(backend="docker", container_name="my_container")
+   ```
 
-```python
-def test_code(code: str, expected_images: int = 1):
-    executor = DockerCodeExecutor()
-    result = executor.execute(code)
-    assert result.success, f"Code failed: {result.stderr}"
-    assert len(result.images) >= expected_images
-    return result
-```
+### Container Requirements
 
-### 3. Batch Processing
+The container should have:
+- Python 3.10+
+- Required packages: `pandas`, `numpy`, `matplotlib`, `jupyter`, `nbconvert`, `ipynb-py-convert`
+- Working directory: `/home/sandboxuser` (or `/tmp`)
 
-```python
-def process_multiple_codes(codes: List[str]):
-    executor = DockerCodeExecutor()
-    results = []
-    for code in codes:
-        result = executor.execute(code)
-        results.append(result)
-    return results
-```
+The package includes a `Dockerfile` and `requirements.txt` in the `docker/` directory for building a compatible container.
 
-## ✅ Advantages of This Approach
+## 💻 Host Backend Details
 
-1. **Isolation**: Code runs in isolated Docker container
-2. **Security**: No network access, limited resources
-3. **Reproducibility**: Same environment every time
-4. **Image Extraction**: Automatic chart discovery
-5. **Error Handling**: Graceful fallbacks
-6. **Reusability**: Works across different projects
+### Automatic Dependency Management
 
-## 🎯 Is This Approach Good?
+The Host backend automatically checks and installs required packages:
+- `matplotlib`
+- `pandas`
+- `numpy`
+- `jupyter`
+- `nbconvert`
+- `ipynb-py-convert`
 
-### ✅ **Pros:**
+### Python 3.13 Compatibility
 
-1. **Security**: Isolated execution prevents malicious code
-2. **Consistency**: Same environment for all executions
-3. **Image Capture**: Notebook execution captures matplotlib outputs
-4. **Flexibility**: Can handle any Python code
-5. **Error Recovery**: Can fallback to direct Python execution
+The Host backend automatically handles Python 3.13 SQLite issues by falling back to direct Python execution when Jupyter fails.
 
-### ⚠️ **Considerations:**
+### Security Considerations
 
-1. **Performance**: Docker overhead (1-2 seconds per execution)
-2. **Resource Usage**: Container needs to stay running
-3. **Dependencies**: Requires Docker and container setup
-4. **Network Isolation**: Code can't make API calls (by design)
+⚠️ **Important**: The Host backend runs code with user permissions and has no isolation. Use Docker backend for untrusted code.
 
-### 💡 **Improvements Possible:**
+## 🔄 Backend Comparison
 
-1. **Caching**: Cache execution results for identical code
-2. **Parallel Execution**: Run multiple codes in parallel
-3. **Resource Limits**: Better memory/CPU limits
-4. **Streaming**: Stream output as it executes
-5. **Metrics**: Track execution times and success rates
-
-## 🔄 Migration Guide
-
-### From Current Code
-
-**Before:**
-```python
-from agent_coder.agents import CodeExecutor
-
-executor = CodeExecutor()
-result, success, csv_files = executor._execute_code(code, filename)
-```
-
-**After:**
-```python
-from codibox import DockerCodeExecutor
-
-executor = DockerCodeExecutor()
-result = executor.execute(code, input_files=[filename])
-# result.markdown, result.success, result.csv_files
-```
+| Feature | Docker Backend | Host Backend |
+|---------|---------------|--------------|
+| **Security** | ✅ Isolated, secure | ⚠️ Runs with user permissions |
+| **Speed** | ~2-5 seconds | ~0.5-2 seconds |
+| **Setup** | Requires Docker | No setup needed |
+| **Dependencies** | Pre-installed in container | Auto-installed on first use |
+| **Isolation** | ✅ Full isolation | ❌ No isolation |
+| **Network** | ❌ No network access | ✅ Full network access |
+| **Use Case** | Production, untrusted code | Development, trusted code |
 
 ## 📝 Examples
 
-See `examples/` directory for complete usage examples:
+See the `examples/` directory for complete usage examples:
 
 - **`basic_usage.py`** - Simple code execution examples
-- **`ai_analyst/streamlit_chart_generator.py`** - Complete Streamlit dashboard application
+- **`ai_analyst/`** - Complete Streamlit dashboard application
 - **`README.md`** - Detailed examples documentation
-- **`setup_example.sh`** - Quick setup script for examples
 
-### Quick Start with Examples
+### Running Examples
 
 ```bash
-# Setup Docker container
+# Setup Docker container (if using Docker backend)
 cd examples
 ./setup_example.sh
 
@@ -329,8 +399,153 @@ cd examples
 python basic_usage.py
 
 # Run Streamlit app
-cd examples/ai_analyst
+cd ai_analyst
 streamlit run streamlit_chart_generator.py
 ```
 
-See `examples/README.md` for full documentation.
+## 🧪 Testing
+
+Run the test suite to verify both backends:
+
+```bash
+python3 test/test_both_backends.py
+```
+
+This will test:
+- Docker backend execution
+- Host backend execution
+- Image generation and extraction
+- Markdown processing
+- Error handling
+
+## 📚 Advanced Usage
+
+### Custom Working Directory
+
+```python
+# Docker backend
+result = executor.execute(
+    code="...",
+    working_dir="/custom/path"
+)
+
+# Host backend
+executor = CodeExecutor(
+    backend="host",
+    host_temp_dir="/custom/tmp"
+)
+```
+
+### Error Handling
+
+```python
+result = executor.execute(code="...")
+
+if not result.success:
+    print(f"Execution failed: {result.stderr}")
+    print(f"Execution time: {result.execution_time}s")
+else:
+    print(f"Success! Generated {len(result.images)} images")
+```
+
+### Container Management
+
+```python
+executor = CodeExecutor(backend="docker")
+
+# Check container status
+status = executor.get_container_status()
+print(f"Container exists: {status['exists']}")
+print(f"Container running: {status['running']}")
+
+# Setup container
+if not executor.check_container():
+    executor.setup_container(force_rebuild=True)
+```
+
+## 🔍 Troubleshooting
+
+### Docker Backend Issues
+
+**Container not found:**
+```python
+# Auto-setup container
+executor = CodeExecutor(backend="docker", auto_setup=True)
+
+# Or manually setup
+executor.setup_container()
+```
+
+**Images not extracted:**
+- Ensure code saves images to `temp_code_files/` directory
+- Check container working directory matches executor configuration
+
+### Host Backend Issues
+
+**Dependencies not installed:**
+```python
+# Enable auto-installation
+executor = CodeExecutor(backend="host", auto_install_deps=True)
+```
+
+**Python 3.13 SQLite errors:**
+- Automatically handled with fallback to direct Python execution
+- No action needed
+
+**Images not found:**
+- Ensure `temp_code_files/` directory exists (created automatically)
+- Check image paths in code match `image_output_dir` setting
+
+## 📦 Package Structure
+
+```
+codibox/
+├── __init__.py              # Package initialization
+├── executor.py              # CodeExecutor class
+├── image_processor.py       # Image processing utilities
+├── types.py                 # Type definitions
+├── docker/
+│   ├── Dockerfile          # Docker image definition
+│   └── requirements.txt    # Docker dependencies
+├── test/
+│   └── test_both_backends.py  # Test script
+└── examples/               # Usage examples
+```
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 👤 Author
+
+**Otmane El Bourki**
+- Email: otmane.elbourki@gmail.com
+- GitHub: [@otmane-elbourki](https://github.com/otmane-elbourki)
+
+## 🔗 Links
+
+- **PyPI**: https://pypi.org/project/codibox/
+- **GitHub**: https://github.com/otmane-elbourki/codibox
+- **Issues**: https://github.com/otmane-elbourki/codibox/issues
+
+## ⭐ Features Summary
+
+- ✅ Dual backend support (Docker & Host)
+- ✅ Automatic image/chart extraction
+- ✅ Markdown processing with embedded images
+- ✅ CSV file extraction
+- ✅ Automatic dependency management
+- ✅ Python 3.13 compatibility
+- ✅ Comprehensive error handling
+- ✅ Backward compatibility
+- ✅ Well-documented API
+- ✅ Production ready
+
+---
+
+**Version:** 1.0.1  
+**Status:** ✅ Production Ready
