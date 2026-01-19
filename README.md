@@ -532,20 +532,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - **GitHub**: https://github.com/otmane-elbourki/codibox
 - **Issues**: https://github.com/otmane-elbourki/codibox/issues
 
-## ⭐ Features Summary
-
-- ✅ Dual backend support (Docker & Host)
-- ✅ Automatic image/chart extraction
-- ✅ Markdown processing with embedded images
-- ✅ CSV file extraction
-- ✅ Automatic dependency management
-- ✅ Python 3.13 compatibility
-- ✅ Comprehensive error handling
-- ✅ Backward compatibility
-- ✅ Well-documented API
-- ✅ Production ready
-
 ---
 
-**Version:** 1.0.1  
-**Status:** ✅ Production Ready
+**Version:** 1.0.3

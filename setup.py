@@ -15,7 +15,7 @@ else:
 
 setup(
     name="codibox",
-    version="1.0.1",
+    version="1.0.3",
     author="Otmane El Bourki",
     author_email="otmane.elbourki@gmail.com",
     description="A reusable package for executing Python code in Docker containers and extracting charts/images",
