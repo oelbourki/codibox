@@ -16,6 +16,7 @@ import uuid
 import shutil
 import re
 import base64
+import textwrap
 from pathlib import Path
 from typing import List, Optional, Tuple, Dict, Any
 
@@ -125,6 +126,17 @@ class CodeExecutor:
             if not self.check_container():
                 self.setup_container()
     
+    def _dedent_code(self, code: str) -> str:
+        """
+        Remove common leading whitespace from code string.
+        
+        This handles cases where code is passed as a multi-line string
+        with indentation (e.g., from triple-quoted strings in Python).
+        """
+        if not code:
+            return code
+        return textwrap.dedent(code).strip()
+    
     @property
     def backend(self) -> str:
         """Get the current backend."""
@@ -156,6 +168,9 @@ class CodeExecutor:
         """
         start_time = time.time()
         
+        # Dedent code to remove leading whitespace from multi-line strings
+        code = self._dedent_code(code)
+        
         try:
             if self.backend == "docker":
                 result = self._execute_docker(code, input_files, working_dir)
@@ -186,8 +201,8 @@ class CodeExecutor:
         input_files: Optional[List[str]] = None,
         working_dir: Optional[str] = None
     ) -> ExecutionResult:
-        """Execute code in Docker container."""
-        # Check container is running
+        """Execute code in Docker container - rewritten from scratch for clarity."""
+        # Step 1: Validate container is running
         if not self.check_container():
             if self.auto_setup:
                 self.setup_container()
@@ -197,168 +212,179 @@ class CodeExecutor:
                     "Use setup_container() or set auto_setup=True"
                 )
         
-        # Create temporary directory on host
-        temp_dir = self.host_temp_dir / f"codibox_{uuid.uuid4().hex[:8]}"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Use working directory in container (default to /home/sandboxuser, fall back to /tmp)
-        if working_dir:
-            container_work_dir = working_dir
-        else:
-            # Check if /home/sandboxuser exists, otherwise use /tmp
-            check_dir = subprocess.run(
-                ["docker", "exec", self.container_name, "test", "-d", "/home/sandboxuser"],
-                capture_output=True
-            )
-            container_work_dir = "/home/sandboxuser" if check_dir.returncode == 0 else "/tmp"
+        # Step 2: Setup directories
+        container_work_dir = working_dir or f"/tmp/codibox_{uuid.uuid4().hex[:8]}"
+        host_temp_dir = self.host_temp_dir / f"codibox_{uuid.uuid4().hex[:8]}"
+        host_temp_dir.mkdir(parents=True, exist_ok=True)
         
         try:
-            # Ensure working directory exists in container
-            subprocess.run(
-                ["docker", "exec", self.container_name, "mkdir", "-p", container_work_dir],
-                capture_output=True
-            )
+            # Step 3: Prepare container environment
+            self._docker_prepare_environment(container_work_dir)
             
-            # Write code to file
-            code_file = temp_dir / "temp_code.py"
-            code_file.write_text(code)
+            # Step 4: Write code to container
+            code_path = f"{container_work_dir}/temp_code.py"
+            self._docker_write_file(code_path, code)
             
-            # Copy code file to container
-            # docker cp can copy to a file path directly
-            container_code_path = f"{container_work_dir}/temp_code.py"
-            copy_result = subprocess.run(
-                ["docker", "cp", str(code_file), f"{self.container_name}:{container_code_path}"],
-                capture_output=True,
-                text=True
-            )
-            
-            if copy_result.returncode != 0:
-                # Try copying to directory instead (docker cp sometimes requires directory)
-                copy_result = subprocess.run(
-                    ["docker", "cp", str(code_file), f"{self.container_name}:{container_work_dir}/"],
-                    capture_output=True,
-                    text=True
-                )
-                
-                if copy_result.returncode != 0:
-                    raise RuntimeError(f"Failed to copy code file to container: {copy_result.stderr}")
-                
-                # If copied to directory, the file keeps its original name, so verify it exists
-                source_filename = code_file.name
-                if source_filename != "temp_code.py":
-                    # Rename it
-                    subprocess.run(
-                        ["docker", "exec", self.container_name, "mv",
-                         f"{container_work_dir}/{source_filename}",
-                         container_code_path],
-                        capture_output=True
-                    )
-            
-            # Verify file exists in container
-            verify_result = subprocess.run(
-                ["docker", "exec", self.container_name, "test", "-f", container_code_path],
-                capture_output=True
-            )
-            
-            if verify_result.returncode != 0:
-                # Try to list what's actually in the directory for debugging
-                debug_result = subprocess.run(
-                    ["docker", "exec", self.container_name, "ls", "-la", container_work_dir],
-                    capture_output=True,
-                    text=True
-                )
-                raise RuntimeError(
-                    f"Code file was not found in container at {container_code_path} after copy operation. "
-                    f"Directory contents: {debug_result.stdout}"
-                )
-            
-            # Copy input files if provided
+            # Step 5: Copy input files if provided
             if input_files:
-                for input_file in input_files:
-                    if Path(input_file).exists():
-                        subprocess.run(
-                            ["docker", "cp", input_file, f"{self.container_name}:{container_work_dir}/"],
-                            capture_output=True
-                        )
+                self._docker_copy_input_files(input_files, container_work_dir)
             
-            # Ensure ipynb-py-convert is installed in container
-            subprocess.run(
-                ["docker", "exec", self.container_name, "pip", "install", "-q", "ipynb-py-convert"],
-                capture_output=True,
-                timeout=60
-            )
+            # Step 6: Convert Python to notebook
+            notebook_path = f"{container_work_dir}/temp_code.ipynb"
+            self._docker_convert_to_notebook(code_path, notebook_path)
             
-            # Convert Python to notebook in container
-            container_notebook_path = f"{container_work_dir}/temp_code.ipynb"
-            result_convert = subprocess.run(
-                ["docker", "exec", self.container_name, "ipynb-py-convert",
-                 container_code_path, container_notebook_path],
-                capture_output=True,
-                text=True,
-                timeout=self.timeout
-            )
+            # Step 7: Execute notebook
+            execution_result = self._docker_execute_notebook(notebook_path, container_work_dir)
             
-            if result_convert.returncode != 0:
-                # Try with python -m
-                result_convert = subprocess.run(
-                    ["docker", "exec", self.container_name, "python", "-m", "ipynb_py_convert",
-                     container_code_path, container_notebook_path],
-                    capture_output=True,
-                    text=True,
-                    timeout=self.timeout
-                )
+            # Step 8: Extract results
+            markdown = self._docker_extract_markdown(container_work_dir, host_temp_dir)
+            images = self._extract_images_docker(host_temp_dir, container_work_dir, code)
+            csv_files = self._extract_csv_files(host_temp_dir, input_files, is_docker=True)
             
-            if result_convert.returncode != 0:
-                raise RuntimeError(
-                    f"Failed to convert Python to notebook: {result_convert.stderr}. "
-                    "Make sure ipynb-py-convert is installed in the container."
-                )
-            
-            # Execute notebook and convert to markdown
-            result = subprocess.run(
-                ["docker", "exec", "-w", container_work_dir, self.container_name, "jupyter", "nbconvert",
-                 "--to", "markdown", "--execute", container_notebook_path],
-                capture_output=True,
-                text=True,
-                timeout=self.timeout
-            )
-            
-            # Extract markdown from container
-            container_markdown_path = f"{container_work_dir}/temp_code.md"
-            markdown_file = temp_dir / "temp_code.md"
-            subprocess.run(
-                ["docker", "cp", f"{self.container_name}:{container_markdown_path}", str(markdown_file)],
-                check=True,
-                capture_output=True
-            )
-            markdown = markdown_file.read_text() if markdown_file.exists() else ""
-            
-            # Extract images from container
-            images = self._extract_images_docker(temp_dir, container_work_dir)
-            
-            # Extract CSV files
-            csv_files = self._extract_csv_files(temp_dir, input_files, is_docker=True)
-            
-            # Process markdown
+            # Step 9: Process markdown and images
             markdown_processed, image_map = self._process_markdown_images(markdown, images)
             markdown_with_images = self._embed_images_base64(markdown_processed, image_map)
             
             return ExecutionResult(
                 markdown=markdown,
-                success=result.returncode == 0,
+                success=execution_result.returncode == 0,
                 images=images,
                 csv_files=csv_files,
-                stdout=result.stdout,
-                stderr=result.stderr,
+                stdout=execution_result.stdout,
+                stderr=execution_result.stderr,
                 markdown_processed=markdown_processed,
                 markdown_with_images=markdown_with_images,
                 image_map=image_map
             )
             
         finally:
-            # Cleanup
-            if self.cleanup_on_error or (result.returncode == 0 if 'result' in locals() else True):
-                shutil.rmtree(temp_dir, ignore_errors=True)
+            # Step 10: Cleanup
+            self._docker_cleanup(container_work_dir, host_temp_dir, execution_result if 'execution_result' in locals() else None)
+    
+    def _docker_prepare_environment(self, container_work_dir: str):
+        """Create working directory and image output directory in container."""
+        # Create working directory
+        result = subprocess.run(
+            ["docker", "exec", self.container_name, "mkdir", "-p", container_work_dir],
+            check=True,
+            capture_output=True,
+            text=True
+        )
+        
+        # Create image output directory
+        image_dir = f"{container_work_dir}/{self.image_output_dir}"
+        subprocess.run(
+            ["docker", "exec", self.container_name, "mkdir", "-p", image_dir],
+            check=True,
+            capture_output=True
+        )
+    
+    def _docker_write_file(self, file_path: str, content: str):
+        """Write content to a file in the container using docker exec."""
+        result = subprocess.run(
+            ["docker", "exec", "-i", self.container_name, "bash", "-c", f"cat > {file_path}"],
+            input=content,
+            capture_output=True,
+            text=True
+        )
+        
+        if result.returncode != 0:
+            raise RuntimeError(f"Failed to write file to container: {result.stderr}")
+        
+        # Verify file was created
+        verify = subprocess.run(
+            ["docker", "exec", self.container_name, "test", "-f", file_path],
+            capture_output=True
+        )
+        if verify.returncode != 0:
+            raise RuntimeError(f"File was not created in container: {file_path}")
+    
+    def _docker_copy_input_files(self, input_files: List[str], container_work_dir: str):
+        """Copy input files to container working directory."""
+        for input_file in input_files:
+            if Path(input_file).exists():
+                subprocess.run(
+                    ["docker", "cp", input_file, f"{self.container_name}:{container_work_dir}/"],
+                    check=False,  # Don't fail if one file fails
+                    capture_output=True
+                )
+    
+    def _docker_convert_to_notebook(self, code_path: str, notebook_path: str):
+        """Convert Python code to Jupyter notebook."""
+        # Ensure ipynb-py-convert is installed
+        subprocess.run(
+            ["docker", "exec", self.container_name, "pip", "install", "-q", "ipynb-py-convert"],
+            capture_output=True,
+            timeout=60
+        )
+        
+        # Try direct command first
+        result = subprocess.run(
+            ["docker", "exec", self.container_name, "ipynb-py-convert", code_path, notebook_path],
+            capture_output=True,
+            text=True,
+            timeout=self.timeout
+        )
+        
+        # Fallback to python -m if direct command fails
+        if result.returncode != 0:
+            result = subprocess.run(
+                ["docker", "exec", self.container_name, "python", "-m", "ipynb_py_convert", code_path, notebook_path],
+                capture_output=True,
+                text=True,
+                timeout=self.timeout
+            )
+        
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"Failed to convert Python to notebook: {result.stderr}. "
+                "Make sure ipynb-py-convert is installed in the container."
+            )
+    
+    def _docker_execute_notebook(self, notebook_path: str, container_work_dir: str) -> subprocess.CompletedProcess:
+        """Execute notebook and convert to markdown."""
+        result = subprocess.run(
+            ["docker", "exec", "-w", container_work_dir, self.container_name, "jupyter", "nbconvert",
+             "--to", "markdown", "--execute", notebook_path],
+            capture_output=True,
+            text=True,
+            timeout=self.timeout
+        )
+        return result
+    
+    def _docker_extract_markdown(self, container_work_dir: str, host_temp_dir: Path) -> str:
+        """Extract markdown file from container."""
+        markdown_path = f"{container_work_dir}/temp_code.md"
+        host_markdown = host_temp_dir / "temp_code.md"
+        
+        try:
+            subprocess.run(
+                ["docker", "cp", f"{self.container_name}:{markdown_path}", str(host_markdown)],
+                check=True,
+                capture_output=True
+            )
+            return host_markdown.read_text() if host_markdown.exists() else ""
+        except subprocess.CalledProcessError:
+            # Markdown might not exist if execution failed
+            return ""
+    
+    def _docker_cleanup(self, container_work_dir: str, host_temp_dir: Path, execution_result: Optional[subprocess.CompletedProcess] = None):
+        """Clean up temporary directories."""
+        should_cleanup = self.cleanup_on_error or (execution_result.returncode == 0 if execution_result else True)
+        
+        if should_cleanup:
+            # Cleanup host temp directory
+            shutil.rmtree(host_temp_dir, ignore_errors=True)
+            
+            # Cleanup container working directory
+            try:
+                subprocess.run(
+                    ["docker", "exec", self.container_name, "rm", "-rf", container_work_dir],
+                    capture_output=True,
+                    timeout=10
+                )
+            except Exception:
+                pass  # Ignore cleanup errors
     
     def _execute_host(
         self,
@@ -424,7 +450,7 @@ class CodeExecutor:
             
             # Extract results
             markdown = self._extract_markdown_host(work_dir)
-            images = self._extract_images_host(work_dir)
+            images = self._extract_images_host(work_dir, code)
             csv_files = self._extract_csv_files(work_dir, input_files, is_docker=False)
             
             # Process markdown
@@ -510,7 +536,7 @@ class CodeExecutor:
         )
         
         # Extract images
-        images = self._extract_images_host(work_dir)
+        images = self._extract_images_host(work_dir, code)
         csv_files = self._extract_csv_files(work_dir, input_files, is_docker=False)
         
         # Create minimal markdown
@@ -540,39 +566,116 @@ class CodeExecutor:
             return markdown_file.read_text()
         return ""
     
-    def _extract_images_host(self, work_dir: Path) -> List[str]:
-        """Extract images from host working directory."""
-        images = []
+    def _extract_image_paths_from_code(self, code: str) -> List[str]:
+        """
+        Extract image file paths from code using regex.
+        
+        Finds patterns like:
+        - plt.savefig('path/to/image.png')
+        - plt.savefig("path/to/image.png")
+        - fig.savefig('path/to/image.png')
+        - figure.savefig('path/to/image.png')
+        - ax.figure.savefig('path/to/image.png')
+        
+        Returns list of image paths found in the code.
+        """
+        image_paths = []
+        
+        # Pattern to match savefig calls with various quote styles
+        # Matches: plt.savefig('path'), plt.savefig("path"), fig.savefig('path'), etc.
+        # Handles single quotes, double quotes, and optional whitespace
+        pattern = r'(?:plt|fig|figure|ax|axes)\.savefig\s*\(\s*(["\'])([^"\']+)\1\s*\)'
+        
+        matches = re.finditer(pattern, code)
+        for match in matches:
+            path = match.group(2).strip()
+            # Skip empty paths
+            if not path:
+                continue
+            # Skip if it looks like a variable (no path separators, starts with letter, no extension)
+            # This is a heuristic to avoid false positives
+            has_path_sep = any(c in path for c in '/\\')
+            has_extension = '.' in path and path.split('.')[-1].lower() in ['png', 'jpg', 'jpeg', 'svg', 'pdf']
+            
+            # Include if it has path separator or file extension (likely a file path)
+            if has_path_sep or has_extension:
+                image_paths.append(path)
+        
+        # Also match f-strings: plt.savefig(f'path/{var}.png')
+        # Note: We can't resolve f-string variables, but we can extract the pattern
+        # For now, we'll skip f-strings as they require execution context to resolve
+        
+        return image_paths
+    
+    def _extract_images_host(self, work_dir: Path, code: str = None) -> List[str]:
+        """Extract images from host working directory and from code paths."""
+        images = {}  # Use dict to track by resolved path to avoid duplicates
         image_dir = work_dir / self.image_output_dir
         
+        # Method 1: Extract from default image directory
         if image_dir.exists():
             for ext in ['*.png', '*.jpg', '*.jpeg', '*.svg', '*.pdf']:
-                images.extend(image_dir.glob(ext))
+                for img_path in image_dir.glob(ext):
+                    # Use resolved absolute path as key to avoid duplicates
+                    resolved = img_path.resolve()
+                    if resolved not in images:
+                        images[resolved] = img_path
+        
+        # Method 2: Extract paths from code using regex
+        if code:
+            code_paths = self._extract_image_paths_from_code(code)
+            for img_path_str in code_paths:
+                # Resolve path relative to working directory
+                img_path = work_dir / img_path_str
+                # Also try absolute path
+                if not img_path.exists():
+                    img_path = Path(img_path_str)
+                
+                if img_path.exists() and img_path.is_file():
+                    # Check if it's an image file
+                    if img_path.suffix.lower() in ['.png', '.jpg', '.jpeg', '.svg', '.pdf']:
+                        resolved = img_path.resolve()
+                        # Only add if not already found (avoid duplicates)
+                        if resolved not in images:
+                            images[resolved] = img_path
         
         # Copy images to host temp directory for access
         host_image_dir = self.host_temp_dir / "temp_code_files"
         host_image_dir.mkdir(parents=True, exist_ok=True)
         
+        # Track copied filenames to avoid overwriting duplicates
+        copied_names = set()
         image_paths = []
-        for img in images:
-            dst = host_image_dir / img.name
-            shutil.copy2(img, dst)
+        for img_path in images.values():
+            dst = host_image_dir / img_path.name
+            
+            # If filename already copied, add suffix to avoid overwrite
+            if dst.name in copied_names:
+                stem = dst.stem
+                suffix = dst.suffix
+                counter = 1
+                while dst.name in copied_names:
+                    dst = host_image_dir / f"{stem}_{counter}{suffix}"
+                    counter += 1
+            
+            shutil.copy2(img_path, dst)
+            copied_names.add(dst.name)
             image_paths.append(str(dst))
         
         return image_paths
     
-    def _extract_images_docker(self, temp_dir: Path, container_work_dir: str = None) -> List[str]:
-        """Extract images from Docker container."""
+    def _extract_images_docker(self, temp_dir: Path, container_work_dir: str = None, code: str = None) -> List[str]:
+        """Extract images from Docker container and from code paths."""
         images = []
         image_dir = temp_dir / "images"
         image_dir.mkdir(exist_ok=True)
         
         # Determine the image directory path in container
         # Images are saved relative to the working directory
-        work_dir = container_work_dir or "/home/sandboxuser"
+        work_dir = container_work_dir or "/tmp"
         container_image_path = f"{work_dir}/{self.image_output_dir}"
         
-        # Copy images from container
+        # Method 1: Copy images from default directory in container
         try:
             subprocess.run(
                 ["docker", "cp", f"{self.container_name}:{container_image_path}/.", str(image_dir)],
@@ -597,18 +700,56 @@ class CodeExecutor:
                 except subprocess.CalledProcessError:
                     continue
         
-        # Find image files
+        # Find image files from default directory
+        found_images = {}  # Use dict to track by filename to avoid duplicates
         for ext in ['*.png', '*.jpg', '*.jpeg', '*.svg', '*.pdf']:
-            images.extend(image_dir.glob(ext))
+            for img_path in image_dir.glob(ext):
+                # Use filename as key to avoid duplicates
+                if img_path.name not in found_images:
+                    found_images[img_path.name] = img_path
         
-        # Copy to host temp directory
+        # Method 2: Extract paths from code using regex and copy from container
+        if code:
+            code_paths = self._extract_image_paths_from_code(code)
+            for img_path_str in code_paths:
+                # Resolve path relative to container working directory
+                container_img_path = f"{work_dir}/{img_path_str}"
+                # Also try absolute path
+                container_paths_to_try = [
+                    container_img_path,
+                    img_path_str,  # Absolute path
+                    f"/tmp/{img_path_str}"  # Try /tmp as well
+                ]
+                
+                img_name = Path(img_path_str).name
+                # Skip if we already have this image (by filename)
+                if img_name in found_images:
+                    continue
+                
+                for container_path in container_paths_to_try:
+                    try:
+                        # Try to copy the file from container
+                        dst_path = image_dir / img_name
+                        subprocess.run(
+                            ["docker", "cp", f"{self.container_name}:{container_path}", str(dst_path)],
+                            check=True,
+                            capture_output=True
+                        )
+                        if dst_path.exists() and dst_path.is_file():
+                            if dst_path.suffix.lower() in ['.png', '.jpg', '.jpeg', '.svg', '.pdf']:
+                                found_images[img_name] = dst_path
+                        break
+                    except subprocess.CalledProcessError:
+                        continue
+        
+        # Copy all found images to host temp directory
         host_image_dir = self.host_temp_dir / "temp_code_files"
         host_image_dir.mkdir(parents=True, exist_ok=True)
         
         image_paths = []
-        for img in images:
-            dst = host_image_dir / img.name
-            shutil.copy2(img, dst)
+        for img_path in found_images.values():
+            dst = host_image_dir / img_path.name
+            shutil.copy2(img_path, dst)
             image_paths.append(str(dst))
         
         return image_paths
