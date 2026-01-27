@@ -34,14 +34,14 @@ jobs:
         python -m pip install --upgrade pip
         pip install build twine
     
-    - name: Verify version in setup.py matches tag
+    - name: Verify version in pyproject.toml matches tag
       run: |
         if [ "${{ github.event_name }}" = "release" ]; then
           TAG_VERSION=${GITHUB_REF#refs/tags/v}
           TAG_VERSION=${TAG_VERSION#refs/tags/}
-          SETUP_VERSION=$(python -c "import setup; import re; content = open('setup.py').read(); print(re.search(r\"version=['\\\"]([^'\\\"]+)['\\\"]\", content).group(1))")
-          if [ "$TAG_VERSION" != "$SETUP_VERSION" ]; then
-            echo "❌ Version mismatch: Tag is $TAG_VERSION but setup.py has $SETUP_VERSION"
+          PROJECT_VERSION=$(python -c "import re; content = open('pyproject.toml').read(); print(re.search(r'version\\s*=\\s*[\"\\']([^\"\\']+)[\"\\']', content).group(1))")
+          if [ "$TAG_VERSION" != "$PROJECT_VERSION" ]; then
+            echo "❌ Version mismatch: Tag is $TAG_VERSION but pyproject.toml has $PROJECT_VERSION"
             exit 1
           fi
           echo "✅ Version matches: $TAG_VERSION"

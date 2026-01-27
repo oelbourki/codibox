@@ -15,22 +15,22 @@ from pathlib import Path
 
 
 def get_current_version():
-    """Extract current version from setup.py"""
-    setup_py = Path(__file__).parent.parent / "setup.py"
-    content = setup_py.read_text()
-    match = re.search(r'version=["\']([^"\']+)["\']', content)
+    """Extract current version from pyproject.toml"""
+    pyproject_toml = Path(__file__).parent.parent / "pyproject.toml"
+    content = pyproject_toml.read_text()
+    match = re.search(r'version\s*=\s*["\']([^"\']+)["\']', content)
     if match:
         return match.group(1)
-    raise ValueError("Could not find version in setup.py")
+    raise ValueError("Could not find version in pyproject.toml")
 
 
 def update_version(new_version):
-    """Update version in setup.py"""
-    setup_py = Path(__file__).parent.parent / "setup.py"
-    content = setup_py.read_text()
-    content = re.sub(r'version=["\']([^"\']+)["\']', f'version="{new_version}"', content)
-    setup_py.write_text(content)
-    print(f"✅ Updated setup.py to version {new_version}")
+    """Update version in pyproject.toml"""
+    pyproject_toml = Path(__file__).parent.parent / "pyproject.toml"
+    content = pyproject_toml.read_text()
+    content = re.sub(r'version\s*=\s*["\']([^"\']+)["\']', f'version = "{new_version}"', content)
+    pyproject_toml.write_text(content)
+    print(f"✅ Updated pyproject.toml to version {new_version}")
 
 
 def bump_version(current_version, bump_type):
@@ -66,7 +66,7 @@ def main():
     update_version(new_version)
 
     print("\n📝 Next steps:")
-    print("1. Review changes: git diff setup.py")
+    print("1. Review changes: git diff pyproject.toml")
     print(f"2. Commit: git commit -am 'Bump version to {new_version}'")
     print(f"3. Tag: git tag -a v{new_version} -m 'Release v{new_version}'")
     print("4. Push: git push && git push --tags")

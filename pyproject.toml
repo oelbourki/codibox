@@ -2,9 +2,17 @@
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+# Package structure: files are in root directory
+packages = ["codibox"]
+package-dir = { "codibox" = "." }
+
+[tool.setuptools.package-data]
+codibox = ["docker/*", "docker/**/*"]
+
 [project]
 name = "codibox"
-version = "1.1.0"
+version = "1.3.0"
 description = "A reusable package for executing Python code in Docker containers and extracting charts/images"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,7 +52,7 @@ Repository = "https://github.com/otmane-elbourki/codibox"
 
 [tool.ruff]
 line-length = 127
-target-version = "py310"
+target-version = "1.3.0"
 
 [tool.ruff.lint]
 select = [
@@ -73,7 +81,7 @@ line-ending = "auto"
 known-first-party = ["codibox"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "1.3.0"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

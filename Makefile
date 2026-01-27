@@ -64,6 +64,6 @@ bump-major: ## Bump major version (1.1.0 -> 2.0.0)
 	python scripts/bump_version.py major
 
 version: ## Show current version
-	@python -c "import re; content = open('setup.py').read(); print(re.search(r\"version=['\\\"]([^'\\\"]+)['\\\"]\", content).group(1))"
+	@python -c "import re; content = open('pyproject.toml').read(); print(re.search(r'version\\s*=\\s*[\"\\']([^\"\\']+)[\"\\']', content).group(1))"
 
 # ci: install-dev check test ## Run CI checks locally
