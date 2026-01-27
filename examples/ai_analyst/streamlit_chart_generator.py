@@ -15,12 +15,13 @@ Requirements:
 - Install: pip install streamlit pandas codibox
 """
 
-import streamlit as st
 import json
 import subprocess
-from pathlib import Path
-import pandas as pd
 import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
 
 # Add codibox to path (go up two levels from examples/ai_analyst/)
 codibox_path = Path(__file__).parent.parent.parent
@@ -99,7 +100,7 @@ def load_metadata():
         metadata_path = Path(__file__).parent.parent / "datasets" / "metadata.json"
 
     if metadata_path.exists():
-        with open(metadata_path, "r") as f:
+        with open(metadata_path) as f:
             return json.load(f)
     return []
 
@@ -110,19 +111,19 @@ if not check_docker_container():
     st.info(
         """
     **To fix this:**
-    
+
     1. Setup Docker container:
        ```bash
        docker run -d --name sandbox --network none --cap-drop all \\
          --pids-limit 124 --tmpfs /tmp:rw,size=124M \\
          python:3.10-slim sleep infinity
        ```
-    
+
     2. Install required packages in container:
        ```bash
        docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
        ```
-    
+
     3. Or check if container exists:
        ```bash
        docker ps -a | grep sandbox
@@ -153,7 +154,7 @@ def main():
             st.info(
                 """
             **To add datasets:**
-            
+
             1. Add CSV files directly to this directory (e.g., `customer_data.csv`)
             2. Or create a `datasets/` folder and add CSV files there
             3. Optionally create `datasets/metadata.json` with descriptions

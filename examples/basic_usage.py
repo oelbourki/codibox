@@ -12,10 +12,10 @@ def example_simple_chart():
     code = """
     import matplotlib.pyplot as plt
     import numpy as np
-    
+
     x = np.linspace(0, 10, 100)
     y = np.sin(x)
-    
+
     plt.figure(figsize=(10, 6))
     plt.plot(x, y)
     plt.title('Sine Wave')
@@ -43,7 +43,7 @@ def example_with_data_file():
     code = """
     import pandas as pd
     import matplotlib.pyplot as plt
-    
+
     df = pd.read_csv('customer_data.csv')
     plt.hist(df['age'], bins=20, edgecolor='black')
     plt.title('Customer Age Distribution')
@@ -51,7 +51,7 @@ def example_with_data_file():
     plt.ylabel('Frequency')
     plt.savefig('temp_code_files/age_dist.png')
     plt.show()
-    
+
     print(f"Total customers: {len(df)}")
     print(f"Average age: {df['age'].mean():.2f}")
     """
@@ -68,21 +68,21 @@ def example_multiple_charts():
     code = """
     import matplotlib.pyplot as plt
     import numpy as np
-    
+
     # Chart 1
     plt.figure(figsize=(10, 6))
     plt.plot([1, 2, 3, 4], [1, 4, 9, 16])
     plt.title('Chart 1: Quadratic')
     plt.savefig('temp_code_files/chart1.png')
     plt.close()
-    
+
     # Chart 2
     plt.figure(figsize=(10, 6))
     plt.bar(['A', 'B', 'C'], [10, 20, 15])
     plt.title('Chart 2: Bar Chart')
     plt.savefig('temp_code_files/chart2.png')
     plt.close()
-    
+
     print("Generated 2 charts")
     """
 

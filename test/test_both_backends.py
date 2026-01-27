@@ -36,7 +36,7 @@ except ImportError as e:
         print("✅ Codibox installed successfully!")
         # Clear any cached imports
 
-        modules_to_remove = [m for m in sys.modules.keys() if m.startswith("codibox")]
+        modules_to_remove = [m for m in sys.modules if m.startswith("codibox")]
         for m in modules_to_remove:
             del sys.modules[m]
         # Now import

@@ -4,10 +4,9 @@ Image Processing Utilities
 Functions for processing and embedding images from execution results.
 """
 
-import re
 import base64
+import re
 from pathlib import Path
-from typing import List
 
 
 def img_to_bytes(img_path: str) -> str:
@@ -29,7 +28,7 @@ def img_to_html(img_path: str, class_name: str = "img-fluid") -> str:
     return f"<p>Error loading image: {img_path}</p>"
 
 
-def extract_images_from_markdown(markdown: str) -> List[str]:
+def extract_images_from_markdown(markdown: str) -> list[str]:
     """
     Extract image file paths from markdown.
 
@@ -92,7 +91,7 @@ class ImageProcessor:
         """
         self.image_base_dir = Path(image_base_dir)
 
-    def find_images(self) -> List[str]:
+    def find_images(self) -> list[str]:
         """Find all image files in the base directory."""
         images = []
         if self.image_base_dir.exists():

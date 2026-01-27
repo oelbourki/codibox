@@ -9,20 +9,21 @@ Supports two backends:
 - Host: Fast execution directly on the host machine
 """
 
-import os
-import subprocess
-import time
-import uuid
-import shutil
-import re
 import base64
-import textwrap
-from pathlib import Path
-from typing import List, Optional, Tuple, Dict, Any
+import contextlib
+import os
+import re
+import shutil
+import subprocess
 
 # Unified import strategy for ExecutionResult
 import sys
+import textwrap
+import time
+import uuid
+from pathlib import Path
 from pathlib import Path as PathType
+from typing import Any
 
 _current_file = PathType(__file__).resolve()
 _current_dir = _current_file.parent
@@ -74,7 +75,7 @@ class CodeExecutor:
         container_name: str = "sandbox",
         host_temp_dir: str = "/tmp",
         image_output_dir: str = "temp_code_files",
-        timeout: Optional[int] = 300,
+        timeout: int | None = 300,
         cleanup_on_error: bool = True,
         auto_setup: bool = False,
         auto_install_deps: bool = True,
@@ -106,9 +107,8 @@ class CodeExecutor:
             raise ValueError(f"Invalid backend: {backend}. Must be 'docker' or 'host'")
 
         # For Docker backend, check container if auto_setup is enabled
-        if backend == "docker" and auto_setup:
-            if not self.check_container():
-                self.setup_container()
+        if backend == "docker" and auto_setup and not self.check_container():
+            self.setup_container()
 
     def _dedent_code(self, code: str) -> str:
         """
@@ -134,7 +134,7 @@ class CodeExecutor:
         self._backend = value
 
     def execute(
-        self, code: str, input_files: Optional[List[str]] = None, working_dir: Optional[str] = None
+        self, code: str, input_files: list[str] | None = None, working_dir: str | None = None
     ) -> ExecutionResult:
         """
         Execute Python code and return results.
@@ -172,7 +172,7 @@ class CodeExecutor:
             )
 
     def _execute_docker(
-        self, code: str, input_files: Optional[List[str]] = None, working_dir: Optional[str] = None
+        self, code: str, input_files: list[str] | None = None, working_dir: str | None = None
     ) -> ExecutionResult:
         """Execute code in Docker container - rewritten from scratch for clarity."""
         # Step 1: Validate container is running
@@ -274,7 +274,7 @@ class CodeExecutor:
         if verify.returncode != 0:
             raise RuntimeError(f"File was not created in container: {file_path}")
 
-    def _docker_copy_input_files(self, input_files: List[str], container_work_dir: str):
+    def _docker_copy_input_files(self, input_files: list[str], container_work_dir: str):
         """Copy input files to container working directory."""
         for input_file in input_files:
             if Path(input_file).exists():
@@ -353,7 +353,7 @@ class CodeExecutor:
             return ""
 
     def _docker_cleanup(
-        self, container_work_dir: str, host_temp_dir: Path, execution_result: Optional[subprocess.CompletedProcess] = None
+        self, container_work_dir: str, host_temp_dir: Path, execution_result: subprocess.CompletedProcess | None = None
     ):
         """Clean up temporary directories."""
         should_cleanup = self.cleanup_on_error or (execution_result.returncode == 0 if execution_result else True)
@@ -363,15 +363,13 @@ class CodeExecutor:
             shutil.rmtree(host_temp_dir, ignore_errors=True)
 
             # Cleanup container working directory
-            try:
+            with contextlib.suppress(Exception):
                 subprocess.run(
                     ["docker", "exec", self.container_name, "rm", "-rf", container_work_dir], capture_output=True, timeout=10
                 )
-            except Exception:
-                pass  # Ignore cleanup errors
 
     def _execute_host(
-        self, code: str, input_files: Optional[List[str]] = None, working_dir: Optional[str] = None
+        self, code: str, input_files: list[str] | None = None, working_dir: str | None = None
     ) -> ExecutionResult:
         """Execute code on host machine."""
         # Ensure dependencies
@@ -483,9 +481,9 @@ class CodeExecutor:
                     print(f"✅ Installed {package}")
                 except subprocess.CalledProcessError as e:
                     print(f"❌ Failed to install {package}: {e}")
-                    raise ImportError(f"Could not install required package: {package}")
+                    raise ImportError(f"Could not install required package: {package}") from e
 
-    def _copy_input_files_host(self, input_files: List[str], work_dir: Path):
+    def _copy_input_files_host(self, input_files: list[str], work_dir: Path):
         """Copy input files to working directory."""
         if not input_files:
             return
@@ -499,7 +497,7 @@ class CodeExecutor:
                 dst = input_dir / src.name
                 shutil.copy2(src, dst)
 
-    def _execute_direct_python_host(self, code: str, input_files: Optional[List[str]], work_dir: Path) -> ExecutionResult:
+    def _execute_direct_python_host(self, code: str, input_files: list[str] | None, work_dir: Path) -> ExecutionResult:
         """Fallback: execute Python directly without notebook conversion."""
         # Ensure image output directory exists (where matplotlib saves images)
         image_dir = work_dir / self.image_output_dir
@@ -543,7 +541,7 @@ class CodeExecutor:
             return markdown_file.read_text()
         return ""
 
-    def _extract_image_paths_from_code(self, code: str) -> List[str]:
+    def _extract_image_paths_from_code(self, code: str) -> list[str]:
         """
         Extract image file paths from code using regex.
 
@@ -584,7 +582,7 @@ class CodeExecutor:
 
         return image_paths
 
-    def _extract_images_host(self, work_dir: Path, code: str = None) -> List[str]:
+    def _extract_images_host(self, work_dir: Path, code: str = None) -> list[str]:
         """Extract images from host working directory and from code paths."""
         images = {}  # Use dict to track by resolved path to avoid duplicates
         image_dir = work_dir / self.image_output_dir
@@ -608,13 +606,12 @@ class CodeExecutor:
                 if not img_path.exists():
                     img_path = Path(img_path_str)
 
-                if img_path.exists() and img_path.is_file():
+                if img_path.exists() and img_path.is_file() and img_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
                     # Check if it's an image file
-                    if img_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
-                        resolved = img_path.resolve()
-                        # Only add if not already found (avoid duplicates)
-                        if resolved not in images:
-                            images[resolved] = img_path
+                    resolved = img_path.resolve()
+                    # Only add if not already found (avoid duplicates)
+                    if resolved not in images:
+                        images[resolved] = img_path
 
         # Copy images to host temp directory for access
         host_image_dir = self.host_temp_dir / "temp_code_files"
@@ -641,7 +638,7 @@ class CodeExecutor:
 
         return image_paths
 
-    def _extract_images_docker(self, temp_dir: Path, container_work_dir: str = None, code: str = None) -> List[str]:
+    def _extract_images_docker(self, temp_dir: Path, container_work_dir: str = None, code: str = None) -> list[str]:
         """Extract images from Docker container and from code paths."""
         image_dir = temp_dir / "images"
         image_dir.mkdir(exist_ok=True)
@@ -707,9 +704,8 @@ class CodeExecutor:
                             check=True,
                             capture_output=True,
                         )
-                        if dst_path.exists() and dst_path.is_file():
-                            if dst_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
-                                found_images[img_name] = dst_path
+                        if dst_path.exists() and dst_path.is_file() and dst_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
+                            found_images[img_name] = dst_path
                         break
                     except subprocess.CalledProcessError:
                         continue
@@ -726,7 +722,7 @@ class CodeExecutor:
 
         return image_paths
 
-    def _extract_csv_files(self, work_dir: Path, input_files: Optional[List[str]], is_docker: bool) -> List[str]:
+    def _extract_csv_files(self, work_dir: Path, input_files: list[str] | None, is_docker: bool) -> list[str]:
         """Extract CSV/Excel files from working directory."""
         csv_files = []
 
@@ -752,7 +748,7 @@ class CodeExecutor:
 
         return csv_paths
 
-    def _process_markdown_images(self, markdown: str, images: List[str]) -> Tuple[str, Dict[str, str]]:
+    def _process_markdown_images(self, markdown: str, images: list[str]) -> tuple[str, dict[str, str]]:
         """Process markdown to resolve image paths."""
         image_map = {}
 
@@ -778,7 +774,7 @@ class CodeExecutor:
 
         return markdown_processed, image_map
 
-    def _embed_images_base64(self, markdown: str, image_map: Dict[str, str]) -> str:
+    def _embed_images_base64(self, markdown: str, image_map: dict[str, str]) -> str:
         """Embed images as base64 in markdown."""
 
         def img_to_base64(img_path: str) -> str:
@@ -818,7 +814,7 @@ class CodeExecutor:
         except (subprocess.CalledProcessError, FileNotFoundError):
             return False
 
-    def get_container_status(self) -> Dict[str, Any]:
+    def get_container_status(self) -> dict[str, Any]:
         """Get detailed status of Docker container."""
         status = {"exists": False, "running": False, "status": "not_found", "image": None}
 
