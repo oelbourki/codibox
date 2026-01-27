@@ -133,9 +133,7 @@ class CodeExecutor:
             raise ValueError(f"Invalid backend: {value}. Must be 'docker' or 'host'")
         self._backend = value
 
-    def execute(
-        self, code: str, input_files: list[str] | None = None, working_dir: str | None = None
-    ) -> ExecutionResult:
+    def execute(self, code: str, input_files: list[str] | None = None, working_dir: str | None = None) -> ExecutionResult:
         """
         Execute Python code and return results.
 
@@ -606,7 +604,11 @@ class CodeExecutor:
                 if not img_path.exists():
                     img_path = Path(img_path_str)
 
-                if img_path.exists() and img_path.is_file() and img_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
+                if (
+                    img_path.exists()
+                    and img_path.is_file()
+                    and img_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]
+                ):
                     # Check if it's an image file
                     resolved = img_path.resolve()
                     # Only add if not already found (avoid duplicates)
@@ -704,7 +706,11 @@ class CodeExecutor:
                             check=True,
                             capture_output=True,
                         )
-                        if dst_path.exists() and dst_path.is_file() and dst_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]:
+                        if (
+                            dst_path.exists()
+                            and dst_path.is_file()
+                            and dst_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".svg", ".pdf"]
+                        ):
                             found_images[img_name] = dst_path
                         break
                     except subprocess.CalledProcessError:
