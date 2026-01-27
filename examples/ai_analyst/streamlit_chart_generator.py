@@ -23,12 +23,15 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-# Add codibox to path (go up two levels from examples/ai_analyst/)
-codibox_path = Path(__file__).parent.parent.parent
-if str(codibox_path) not in sys.path:
-    sys.path.insert(0, str(codibox_path.parent))
-
-from codibox import DockerCodeExecutor, ImageProcessor  # noqa: E402
+# Try to import from installed package first, fallback to source code
+try:
+    from codibox import DockerCodeExecutor, ImageProcessor  # noqa: E402
+except ImportError:
+    # If not installed, use source code (go up two levels from examples/ai_analyst/)
+    codibox_path = Path(__file__).parent.parent.parent
+    if str(codibox_path) not in sys.path:
+        sys.path.insert(0, str(codibox_path))
+    from codibox import DockerCodeExecutor, ImageProcessor  # noqa: E402
 
 # Page config
 st.set_page_config(page_title="Codibox Chart Generator", page_icon="📊", layout="wide")

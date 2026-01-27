@@ -9,43 +9,22 @@ import sys
 import time
 from pathlib import Path
 
-# Add parent directory to path to import codibox
-# This allows running the script from the test directory
-script_dir = Path(__file__).parent.absolute()
-parent_dir = script_dir.parent  # Go up one level to codibox root
-if str(parent_dir) not in sys.path:
-    sys.path.insert(0, str(parent_dir))
-
-# Try to import - if it fails, try installing in editable mode
+# Import strategy: Try installed package first, fallback to source code
+# This allows tests to work both with installed package and from source
 try:
     from codibox import CodeExecutor
-except ImportError as e:
-    print(f"⚠️  Codibox not found: {e}")
-    print("📦 Attempting to install in editable mode...")
-    import subprocess
-
-    # Uninstall first to clear any bad installation
-    subprocess.run(
-        [sys.executable, "-m", "pip", "uninstall", "-y", "codibox"], cwd=str(parent_dir), capture_output=True, text=True
-    )
-    # Install in editable mode (from parent directory)
-    result = subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-e", "."], cwd=str(parent_dir), capture_output=True, text=True
-    )
-    if result.returncode == 0:
-        print("✅ Codibox installed successfully!")
-        # Clear any cached imports
-
-        modules_to_remove = [m for m in sys.modules if m.startswith("codibox")]
-        for m in modules_to_remove:
-            del sys.modules[m]
-        # Now import
+except ImportError:
+    # If not installed, use source code (go up one level from test/ to root)
+    script_dir = Path(__file__).parent.absolute()
+    parent_dir = script_dir.parent  # Go up one level to codibox root
+    if str(parent_dir) not in sys.path:
+        sys.path.insert(0, str(parent_dir))
+    try:
         from codibox import CodeExecutor
-    else:
-        print("❌ Failed to install codibox")
-        print(f"   stdout: {result.stdout}")
-        print(f"   stderr: {result.stderr}")
-        print("\n💡 Please run manually: pip install -e .")
+    except ImportError as e:
+        print(f"❌ Failed to import codibox: {e}")
+        print(f"\n💡 Please install codibox first:")
+        print(f"   pip install -e .")
         print(f"   Or ensure you're in the correct directory: {parent_dir}")
         sys.exit(1)
 
