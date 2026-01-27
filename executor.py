@@ -208,8 +208,15 @@ class CodeExecutor:
                 self.setup_container()
             else:
                 raise RuntimeError(
-                    f"Docker container '{self.container_name}' is not running. "
-                    "Use setup_container() or set auto_setup=True"
+                    f"Docker container '{self.container_name}' is not running.\n"
+                    "Setup options:\n"
+                    "1. Manual setup:\n"
+                    f"   docker run -d --name {self.container_name} --network none --cap-drop all \\\n"
+                    "     --pids-limit 124 --tmpfs /tmp:rw,size=124M python:3.10-slim sleep infinity\n"
+                    f"   docker exec {self.container_name} pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert\n"
+                    "2. Auto-setup: Set auto_setup=True when creating CodeExecutor\n"
+                    "3. Use setup_container() method: executor.setup_container()\n"
+                    "See README.md for detailed setup instructions."
                 )
         
         # Step 2: Setup directories

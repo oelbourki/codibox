@@ -321,32 +321,62 @@ if result.image_map:
 
 ### Container Setup
 
-The Docker backend requires a running container. You can:
+The Docker backend requires a running container with required packages installed. You have three options:
 
-1. **Auto-setup** (recommended for development):
-   ```python
-   executor = CodeExecutor(backend="docker", auto_setup=True)
-   ```
+#### Option 1: Manual Docker Setup (Recommended)
 
-2. **Manual setup**:
-   ```python
-   executor = CodeExecutor(backend="docker")
-   executor.setup_container()
-   ```
+**Step 1: Create and start the container:**
+```bash
+docker run -d --name sandbox --network none --cap-drop all \
+  --pids-limit 124 --tmpfs /tmp:rw,size=124M \
+  python:3.10-slim sleep infinity
+```
 
-3. **Use existing container**:
-   ```python
-   executor = CodeExecutor(backend="docker", container_name="my_container")
-   ```
+**Step 2: Install required packages:**
+```bash
+docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
+```
+
+**Step 3: Verify container is running:**
+```bash
+docker ps -a | grep sandbox
+# If container exists but is stopped, start it:
+docker start sandbox
+```
+
+**Step 4: Use in Python:**
+```python
+from codibox import CodeExecutor
+
+executor = CodeExecutor(backend="docker", container_name="sandbox")
+result = executor.execute(code="...")
+```
+
+#### Option 2: Auto-setup (Development)
+
+The package can automatically set up the container using the included Dockerfile:
+
+```python
+executor = CodeExecutor(backend="docker", auto_setup=True)
+# Container will be built and started automatically if not running
+```
+
+#### Option 3: Use Existing Container
+
+If you already have a container with the required packages:
+
+```python
+executor = CodeExecutor(backend="docker", container_name="my_container")
+```
 
 ### Container Requirements
 
-The container should have:
-- Python 3.10+
-- Required packages: `pandas`, `numpy`, `matplotlib`, `jupyter`, `nbconvert`, `ipynb-py-convert`
-- Working directory: `/home/sandboxuser` (or `/tmp`)
+The container must have:
+- **Python 3.10+**
+- **Required packages:** `pandas`, `numpy`, `matplotlib`, `jupyter`, `nbconvert`, `ipynb-py-convert`
+- **Working directory:** `/tmp` (used by default)
 
-The package includes a `Dockerfile` and `requirements.txt` in the `docker/` directory for building a compatible container.
+**Note:** The package includes a `Dockerfile` and `requirements.txt` in the `docker/` directory for building a compatible container, but manual setup with `python:3.10-slim` is faster and recommended.
 
 ## 💻 Host Backend Details
 
@@ -511,6 +541,26 @@ codibox/
 │   └── test_both_backends.py  # Test script
 └── examples/               # Usage examples
 ```
+
+## 🗺️ Future Roadmap
+
+### Performance & Scalability
+- **Container Pool Executor** - Pre-warmed container pool for parallel execution (target: 1-3s per execution, 10x throughput)
+- **FastAPI Microservice** - RESTful API with async execution, job queue, and WebSocket support
+- **Optimizations** - Shared volumes, batch operations, result caching, parallel extraction
+
+### Production Features
+- **Monitoring** - Prometheus metrics, Grafana dashboards, health checks
+- **Security** - API authentication, rate limiting, enhanced container hardening
+- **Reliability** - Auto-recovery, circuit breakers, retry logic, dead letter queues
+- **Deployment** - Docker Compose, Kubernetes manifests, auto-scaling
+
+### Current Performance
+- Docker: ~2-5s per execution | Host: ~0.5-2s per execution
+- **Target:** <1s with pool, <500ms with warm containers
+- **Throughput:** 1 req/s → 50-100 req/s (with horizontal scaling)
+
+See `PRODUCTION_ANALYSIS_REPORT.md` for detailed analysis and implementation plan.
 
 ## 🤝 Contributing
 
