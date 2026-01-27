@@ -51,26 +51,43 @@ def check_docker_container():
 
 def load_datasets_info():
     """Get information about available datasets."""
-    # Look for datasets in the ai_analyst directory or parent examples directory
-    datasets_dir = Path(__file__).parent / "datasets"
-    if not datasets_dir.exists():
-        datasets_dir = Path(__file__).parent.parent / "datasets"
-    
     datasets = []
+    current_dir = Path(__file__).parent
+    
+    # First, check for CSV files in the current directory (ai_analyst)
+    for csv_file in current_dir.glob("*.csv"):
+        try:
+            df = pd.read_csv(csv_file)
+            datasets.append({
+                "name": csv_file.name,
+                "rows": len(df),
+                "columns": len(df.columns),
+                "column_names": list(df.columns),
+                "file_path": str(csv_file)
+            })
+        except Exception as e:
+            st.warning(f"Error loading {csv_file.name}: {e}")
+    
+    # Then, look for datasets in the datasets subdirectory
+    datasets_dir = current_dir / "datasets"
+    if not datasets_dir.exists():
+        datasets_dir = current_dir.parent / "datasets"
     
     if datasets_dir.exists():
         for csv_file in datasets_dir.glob("*.csv"):
-            try:
-                df = pd.read_csv(csv_file)
-                datasets.append({
-                    "name": csv_file.name,
-                    "rows": len(df),
-                    "columns": len(df.columns),
-                    "column_names": list(df.columns),
-                    "file_path": str(csv_file)
-                })
-            except Exception as e:
-                st.warning(f"Error loading {csv_file.name}: {e}")
+            # Skip if already added from current directory
+            if csv_file.name not in [d["name"] for d in datasets]:
+                try:
+                    df = pd.read_csv(csv_file)
+                    datasets.append({
+                        "name": csv_file.name,
+                        "rows": len(df),
+                        "columns": len(df.columns),
+                        "column_names": list(df.columns),
+                        "file_path": str(csv_file)
+                    })
+                except Exception as e:
+                    st.warning(f"Error loading {csv_file.name}: {e}")
     
     return datasets
 
@@ -132,8 +149,8 @@ def main():
             st.info("""
             **To add datasets:**
             
-            1. Create a `datasets/` folder in this directory
-            2. Add CSV files to the folder
+            1. Add CSV files directly to this directory (e.g., `customer_data.csv`)
+            2. Or create a `datasets/` folder and add CSV files there
             3. Optionally create `datasets/metadata.json` with descriptions
             """)
             return
@@ -168,8 +185,27 @@ def main():
         st.header("Generate Chart from Data")
         st.markdown("Enter Python code to generate charts. The code will run safely in Docker.")
         
-        # Code input
-        default_code = f"""import pandas as pd
+        # Code input - use a better default example if customer_data.csv is selected
+        if selected_dataset == "customer_data.csv":
+            default_code = """import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load data
+df = pd.read_csv('customer_data.csv')
+
+# Create a visualization - Age Distribution
+plt.figure(figsize=(10, 6))
+df['age'].hist(bins=20, edgecolor='black', color='skyblue')
+plt.title('Customer Age Distribution')
+plt.xlabel('Age')
+plt.ylabel('Frequency')
+plt.grid(True, alpha=0.3)
+plt.savefig('temp_code_files/chart.png', dpi=100, bbox_inches='tight')
+plt.close()
+"""
+        else:
+            default_code = f"""import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -271,11 +307,11 @@ numeric_cols = df.select_dtypes(include=['number']).columns
 if len(numeric_cols) >= 2:
     plt.figure(figsize=(10, 6))
     plt.scatter(df[numeric_cols[0]], df[numeric_cols[1]])
-    plt.title(f'{numeric_cols[0]} vs {numeric_cols[1]}')
+    plt.title(f'{{numeric_cols[0]}} vs {{numeric_cols[1]}}')
     plt.xlabel(numeric_cols[0])
     plt.ylabel(numeric_cols[1])
     plt.savefig('temp_code_files/scatter.png')
-    plt.show()
+    plt.close()
 """,
             "Bar Chart": """import pandas as pd
 import matplotlib.pyplot as plt
@@ -287,13 +323,13 @@ if len(categorical_cols) > 0:
     value_counts = df[categorical_cols[0]].value_counts().head(10)
     plt.figure(figsize=(10, 6))
     value_counts.plot(kind='bar')
-    plt.title(f'Top 10 values in {categorical_cols[0]}')
+    plt.title(f'Top 10 values in {{categorical_cols[0]}}')
     plt.xlabel(categorical_cols[0])
     plt.ylabel('Count')
     plt.xticks(rotation=45)
     plt.tight_layout()
     plt.savefig('temp_code_files/bar.png')
-    plt.show()
+    plt.close()
 """,
             "Seaborn Heatmap": """import pandas as pd
 import seaborn as sns
@@ -307,7 +343,7 @@ if len(numeric_df.columns) > 1:
     plt.title('Correlation Heatmap')
     plt.tight_layout()
     plt.savefig('temp_code_files/heatmap.png')
-    plt.show()
+    plt.close()
 """
         }
         
@@ -318,10 +354,12 @@ if len(numeric_df.columns) > 1:
             col1, col2 = st.columns([4, 1])
             with col1:
                 st.write(f"**{example_name}**")
-                st.code(example_code.format(dataset=selected_dataset, first_col=first_col), language="python")
+                # Escape braces in f-strings by doubling them, then format with dataset and first_col
+                formatted_code = example_code.replace('{dataset}', selected_dataset).replace('{first_col}', first_col)
+                st.code(formatted_code, language="python")
             with col2:
                 if st.button("Use", key=f"example_{example_name}"):
-                    formatted_code = example_code.format(dataset=selected_dataset, first_col=first_col)
+                    formatted_code = example_code.replace('{dataset}', selected_dataset).replace('{first_col}', first_col)
                     st.session_state.code = formatted_code
                     st.rerun()
     

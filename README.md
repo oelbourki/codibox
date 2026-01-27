@@ -2,8 +2,21 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/otmane-elbourki/codibox/workflows/CI/badge.svg)](https://github.com/otmane-elbourki/codibox/actions)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 A reusable Python package for executing Python code in Docker containers or on the host machine, with automatic chart/image extraction and result processing.
+
+## 📸 Screenshots
+
+### Streamlit Chart Generator Example
+
+<div align="center">
+  <img src="assets/msedge_t8P7Uoe4tf.png" alt="Streamlit Chart Generator" width="48%" />
+  <img src="assets/msedge_ZhiiatsgMj.png" alt="Streamlit Chart Generator Results" width="48%" />
+</div>
+
+The [Streamlit Chart Generator example](examples/ai_analyst/streamlit_chart_generator.py) demonstrates an interactive dashboard for generating charts from data using codibox.
 
 ## 🎯 Features
 
@@ -529,17 +542,28 @@ executor = CodeExecutor(backend="host", auto_install_deps=True)
 ## 📦 Package Structure
 
 ```
-codibox/
+.
 ├── __init__.py              # Package initialization
 ├── executor.py              # CodeExecutor class
 ├── image_processor.py       # Image processing utilities
 ├── types.py                 # Type definitions
+├── setup.py                 # Package setup configuration
+├── pyproject.toml           # Modern Python packaging config
+├── Makefile                 # Development commands
 ├── docker/
 │   ├── Dockerfile          # Docker image definition
 │   └── requirements.txt    # Docker dependencies
+├── scripts/
+│   └── bump_version.py     # Version management script
 ├── test/
 │   └── test_both_backends.py  # Test script
-└── examples/               # Usage examples
+├── examples/               # Usage examples
+│   ├── basic_usage.py
+│   └── ai_analyst/         # Streamlit dashboard example
+└── .github/
+    └── workflows/          # CI/CD workflows
+        ├── ci.yml          # Continuous Integration
+        └── publish.yml     # PyPI publishing
 ```
 
 ## 🗺️ Future Roadmap
@@ -560,11 +584,76 @@ codibox/
 - **Target:** <1s with pool, <500ms with warm containers
 - **Throughput:** 1 req/s → 50-100 req/s (with horizontal scaling)
 
-See `PRODUCTION_ANALYSIS_REPORT.md` for detailed analysis and implementation plan.
-
 ## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+### Development Setup
+
+```bash
+# Install development dependencies (includes pre-commit hooks)
+make install-dev
+
+# Run all checks (format, lint, type-check, test)
+make ci
+
+# Individual commands
+make test        # Run tests
+make format      # Format code with black
+make lint        # Check code quality
+make type-check  # Type checking with mypy
+make build       # Build package
+```
+
+### CI/CD
+
+The project uses GitHub Actions for automated testing and publishing:
+
+- **Continuous Integration**: Runs on every push/PR
+  - Tests on Python 3.10, 3.11, 3.12
+  - Code formatting and linting checks
+  - Build verification
+
+- **PyPI Publishing**: Automatically publishes when you create a GitHub release
+  - No manual uploads needed
+  - Uses trusted publishing (no API tokens required)
+
+### Pre-commit Hooks
+
+Pre-commit hooks automatically check code quality before each commit:
+- Code formatting (black)
+- Linting (flake8)
+- Type checking (mypy)
+- Basic file validation
+
+Install with: `make install-dev` or `pre-commit install`
+
+### Releasing a New Version
+
+1. **Bump version**:
+   ```bash
+   make bump-patch   # 1.1.0 -> 1.1.1
+   make bump-minor   # 1.1.0 -> 1.2.0
+   make bump-major   # 1.1.0 -> 2.0.0
+   ```
+
+2. **Commit and tag**:
+   ```bash
+   git commit -am "Bump version to X.Y.Z"
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
+   git push && git push --tags
+   ```
+
+3. **Create GitHub Release**:
+   - Go to GitHub → Releases → Draft new release
+   - Select the tag (vX.Y.Z)
+   - Add release notes
+   - Publish (triggers automatic PyPI publish)
+
+**Version Numbering**: Follow [Semantic Versioning](https://semver.org/)
+- **MAJOR** (X.0.0): Breaking changes
+- **MINOR** (0.X.0): New features, backward compatible
+- **PATCH** (0.0.X): Bug fixes, backward compatible
 
 ## 📄 License
 
