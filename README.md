@@ -546,7 +546,7 @@ executor = CodeExecutor(backend="host", auto_install_deps=True)
 ├── __init__.py              # Package initialization
 ├── executor.py              # CodeExecutor class
 ├── image_processor.py       # Image processing utilities
-├── types.py                 # Type definitions
+├── type_definitions.py      # Type definitions
 ├── setup.py                 # Package setup configuration
 ├── pyproject.toml           # Modern Python packaging config
 ├── Makefile                 # Development commands

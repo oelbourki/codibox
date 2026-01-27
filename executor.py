@@ -30,22 +30,12 @@ _is_installed = "site-packages" in str(_current_file) or "dist-packages" in str(
 
 if _is_installed:
     # Package is installed - use relative import
-    from .types import ExecutionResult
+    from .type_definitions import ExecutionResult
 else:
-    # Running from source - import from local types.py
+    # Running from source - import from local type_definitions.py
     if str(_current_dir) not in sys.path:
         sys.path.insert(0, str(_current_dir))
-
-    import importlib.util
-
-    _types_path = _current_dir / "types.py"
-    if _types_path.exists():
-        spec = importlib.util.spec_from_file_location("codibox_types_module", _types_path)
-        _types_module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(_types_module)
-        ExecutionResult = _types_module.ExecutionResult
-    else:
-        raise ImportError(f"Could not find types.py at {_types_path}")
+    from type_definitions import ExecutionResult
 
 
 class CodeExecutor:

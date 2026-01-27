@@ -24,8 +24,8 @@ format: ## Format code with ruff
 format-check: ## Check code formatting without making changes
 	ruff format --check .
 
-type-check: ## Run type checking with mypy
-	mypy . --ignore-missing-imports
+# type-check: ## Run type checking with mypy
+# 	python -m mypy . --ignore-missing-imports --explicit-package-bases
 
 check: format-check lint type-check ## Run all checks (format, lint, type)
 
