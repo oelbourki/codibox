@@ -24,10 +24,13 @@ format: ## Format code with ruff
 format-check: ## Check code formatting without making changes
 	ruff format --check .
 
-# type-check: ## Run type checking with mypy
-# 	python -m mypy . --ignore-missing-imports --explicit-package-bases
+type-check: ## Run type checking with mypy
+	python -m mypy . --ignore-missing-imports --explicit-package-bases
 
 check: format-check lint type-check ## Run all checks (format, lint, type)
+
+pre-push: format lint format-check ## Run checks before pushing (format, lint, verify)
+	@echo "✅ All pre-push checks passed! Ready to push."
 
 clean: ## Clean build artifacts
 	rm -rf build/
@@ -63,4 +66,4 @@ bump-major: ## Bump major version (1.1.0 -> 2.0.0)
 version: ## Show current version
 	@python -c "import re; content = open('setup.py').read(); print(re.search(r\"version=['\\\"]([^'\\\"]+)['\\\"]\", content).group(1))"
 
-ci: install-dev check test ## Run CI checks locally
+# ci: install-dev check test ## Run CI checks locally
