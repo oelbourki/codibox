@@ -3,7 +3,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI](https://github.com/otmane-elbourki/codibox/workflows/CI/badge.svg)](https://github.com/otmane-elbourki/codibox/actions)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 A reusable Python package for executing Python code in Docker containers or on the host machine, with automatic chart/image extraction and result processing.
 
@@ -599,8 +599,8 @@ make ci
 
 # Individual commands
 make test        # Run tests
-make format      # Format code with black
-make lint        # Check code quality
+make format      # Format code with ruff
+make lint        # Lint code with ruff
 make type-check  # Type checking with mypy
 make build       # Build package
 ```
@@ -621,8 +621,8 @@ The project uses GitHub Actions for automated testing and publishing:
 ### Pre-commit Hooks
 
 Pre-commit hooks automatically check code quality before each commit:
-- Code formatting (black)
-- Linting (flake8)
+- Code formatting (ruff format)
+- Linting (ruff check)
 - Type checking (mypy)
 - Basic file validation
 

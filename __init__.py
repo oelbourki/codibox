@@ -6,7 +6,7 @@ extracting charts/images, and returning results.
 
 Usage (Docker mode - default, secure):
     from codibox import CodeExecutor
-    
+
     executor = CodeExecutor(backend="docker", container_name="sandbox")
     result = executor.execute(
         code="import matplotlib.pyplot as plt\nplt.plot([1,2,3])\nplt.savefig('temp_code_files/chart.png')",
@@ -15,7 +15,7 @@ Usage (Docker mode - default, secure):
 
 Usage (Host mode - fast):
     from codibox import CodeExecutor
-    
+
     executor = CodeExecutor(backend="host")
     result = executor.execute(code="...")
 
@@ -32,7 +32,7 @@ _current_file = Path(__file__).resolve()
 _current_dir = _current_file.parent
 
 # Check if we're in a site-packages directory (installed) or in source directory
-_is_installed = 'site-packages' in str(_current_file) or 'dist-packages' in str(_current_file)
+_is_installed = "site-packages" in str(_current_file) or "dist-packages" in str(_current_file)
 
 if _is_installed:
     # Package is installed - use relative imports
@@ -43,13 +43,14 @@ else:
     # Running from source - add current directory to path and use absolute imports
     if str(_current_dir) not in sys.path:
         sys.path.insert(0, str(_current_dir))
-    
+
     # Import modules directly (they're in the same directory)
     from executor import CodeExecutor
     from image_processor import ImageProcessor, extract_images_from_markdown
-    
+
     # Handle types.py import (avoid conflict with Python's built-in types module)
     import importlib.util
+
     _types_path = _current_dir / "types.py"
     if _types_path.exists():
         spec = importlib.util.spec_from_file_location("codibox_types_module", _types_path)
@@ -67,7 +68,7 @@ __all__ = [
     "DockerCodeExecutor",  # Backward compatibility
     "ImageProcessor",
     "extract_images_from_markdown",
-    "ExecutionResult"
+    "ExecutionResult",
 ]
 
 __version__ = "1.0.1"

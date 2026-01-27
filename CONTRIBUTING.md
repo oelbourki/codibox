@@ -42,8 +42,8 @@ make ci
 ## Pre-commit Hooks
 
 Pre-commit hooks automatically check your code before each commit. They run:
-- Code formatting (black)
-- Linting (flake8)
+- Code formatting (ruff format)
+- Linting (ruff check)
 - Type checking (mypy)
 - Basic file checks
 
@@ -77,7 +77,7 @@ pre-commit run --all-files
 ## Code Style
 
 - Follow PEP 8 style guide
-- Use `black` for code formatting (line length: 127)
+- Use `ruff` for code formatting and linting (line length: 127)
 - Type hints are encouraged but not required
 - Add docstrings for public functions/classes
 

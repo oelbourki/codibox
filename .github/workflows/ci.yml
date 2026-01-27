@@ -33,9 +33,13 @@ jobs:
         python test/test_both_backends.py
       continue-on-error: true  # Tests may fail if Docker not available
     
-    - name: Check code formatting with black
+    - name: Check code formatting with ruff
       run: |
-        black --check --diff .
+        ruff format --check .
+    
+    - name: Run ruff lint
+      run: |
+        ruff check .
     
     - name: Type check with mypy
       run: |
@@ -57,16 +61,15 @@ jobs:
     - name: Install linting dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install black flake8 mypy
+        pip install ruff mypy
     
-    - name: Run black check
+    - name: Run ruff format check
       run: |
-        black --check .
+        ruff format --check .
     
-    - name: Run flake8
+    - name: Run ruff lint
       run: |
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        ruff check .
     
     - name: Type check with mypy
       run: |

@@ -15,15 +15,14 @@ install-dev: ## Install package with dev dependencies
 test: ## Run tests
 	python test/test_both_backends.py
 
-lint: ## Run linting checks
-	flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-	flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+lint: ## Run linting checks with ruff
+	ruff check .
 
-format: ## Format code with black
-	black .
+format: ## Format code with ruff
+	ruff format .
 
 format-check: ## Check code formatting without making changes
-	black --check .
+	ruff format --check .
 
 type-check: ## Run type checking with mypy
 	mypy . --ignore-missing-imports

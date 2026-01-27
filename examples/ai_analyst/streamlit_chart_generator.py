@@ -27,69 +27,69 @@ codibox_path = Path(__file__).parent.parent.parent
 if str(codibox_path) not in sys.path:
     sys.path.insert(0, str(codibox_path.parent))
 
-from codibox import DockerCodeExecutor, ImageProcessor
+from codibox import DockerCodeExecutor, ImageProcessor  # noqa: E402
 
 # Page config
-st.set_page_config(
-    page_title="Codibox Chart Generator",
-    page_icon="📊",
-    layout="wide"
-)
+st.set_page_config(page_title="Codibox Chart Generator", page_icon="📊", layout="wide")
+
 
 def check_docker_container():
     """Check if Docker container is running."""
     try:
         result = subprocess.run(
-            ["docker", "ps", "--filter", "name=sandbox", "--format", "{{.Names}}"],
-            capture_output=True,
-            text=True,
-            timeout=5
+            ["docker", "ps", "--filter", "name=sandbox", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=5
         )
         return "sandbox" in result.stdout
-    except:
+    except Exception:
         return False
+
 
 def load_datasets_info():
     """Get information about available datasets."""
     datasets = []
     current_dir = Path(__file__).parent
-    
+
     # First, check for CSV files in the current directory (ai_analyst)
     for csv_file in current_dir.glob("*.csv"):
         try:
             df = pd.read_csv(csv_file)
-            datasets.append({
-                "name": csv_file.name,
-                "rows": len(df),
-                "columns": len(df.columns),
-                "column_names": list(df.columns),
-                "file_path": str(csv_file)
-            })
+            datasets.append(
+                {
+                    "name": csv_file.name,
+                    "rows": len(df),
+                    "columns": len(df.columns),
+                    "column_names": list(df.columns),
+                    "file_path": str(csv_file),
+                }
+            )
         except Exception as e:
             st.warning(f"Error loading {csv_file.name}: {e}")
-    
+
     # Then, look for datasets in the datasets subdirectory
     datasets_dir = current_dir / "datasets"
     if not datasets_dir.exists():
         datasets_dir = current_dir.parent / "datasets"
-    
+
     if datasets_dir.exists():
         for csv_file in datasets_dir.glob("*.csv"):
             # Skip if already added from current directory
             if csv_file.name not in [d["name"] for d in datasets]:
                 try:
                     df = pd.read_csv(csv_file)
-                    datasets.append({
-                        "name": csv_file.name,
-                        "rows": len(df),
-                        "columns": len(df.columns),
-                        "column_names": list(df.columns),
-                        "file_path": str(csv_file)
-                    })
+                    datasets.append(
+                        {
+                            "name": csv_file.name,
+                            "rows": len(df),
+                            "columns": len(df.columns),
+                            "column_names": list(df.columns),
+                            "file_path": str(csv_file),
+                        }
+                    )
                 except Exception as e:
                     st.warning(f"Error loading {csv_file.name}: {e}")
-    
+
     return datasets
+
 
 def load_metadata():
     """Load dataset metadata."""
@@ -97,16 +97,18 @@ def load_metadata():
     metadata_path = Path(__file__).parent / "datasets" / "metadata.json"
     if not metadata_path.exists():
         metadata_path = Path(__file__).parent.parent / "datasets" / "metadata.json"
-    
+
     if metadata_path.exists():
-        with open(metadata_path, 'r') as f:
+        with open(metadata_path, "r") as f:
             return json.load(f)
     return []
+
 
 # Check Docker container
 if not check_docker_container():
     st.error("⚠️ Docker container 'sandbox' is not running!")
-    st.info("""
+    st.info(
+        """
     **To fix this:**
     
     1. Setup Docker container:
@@ -126,65 +128,65 @@ if not check_docker_container():
        docker ps -a | grep sandbox
        docker start sandbox
        ```
-    """)
+    """
+    )
     st.stop()
 
 # Initialize codibox executor
 executor = DockerCodeExecutor(container_name="sandbox")
 processor = ImageProcessor()
 
+
 def main():
     st.title("📊 Codibox Chart Generator")
     st.markdown("Generate charts from data using **codibox** - safe code execution in Docker")
-    
+
     # Sidebar
     with st.sidebar:
         st.header("📁 Available Datasets")
-        
+
         datasets = load_datasets_info()
         metadata = load_metadata()
-        
+
         if not datasets:
             st.warning("No datasets found!")
-            st.info("""
+            st.info(
+                """
             **To add datasets:**
             
             1. Add CSV files directly to this directory (e.g., `customer_data.csv`)
             2. Or create a `datasets/` folder and add CSV files there
             3. Optionally create `datasets/metadata.json` with descriptions
-            """)
+            """
+            )
             return
-        
+
         # Dataset selector
         dataset_names = [d["name"] for d in datasets]
-        selected_dataset = st.selectbox(
-            "Select Dataset",
-            dataset_names,
-            help="Choose a dataset to work with"
-        )
-        
+        selected_dataset = st.selectbox("Select Dataset", dataset_names, help="Choose a dataset to work with")
+
         # Show dataset info
         selected_info = next(d for d in datasets if d["name"] == selected_dataset)
         st.subheader("Dataset Info")
         st.write(f"**Rows:** {selected_info['rows']:,}")
         st.write(f"**Columns:** {selected_info['columns']}")
         st.write("**Columns:**")
-        for col in selected_info['column_names']:
+        for col in selected_info["column_names"]:
             st.write(f"  - {col}")
-        
+
         # Show metadata description if available
         dataset_meta = next((m for m in metadata if m.get("filename") == selected_dataset), None)
         if dataset_meta:
             st.subheader("Description")
             st.info(dataset_meta.get("description", "No description available"))
-    
+
     # Main content area
     tab1, tab2, tab3 = st.tabs(["🎯 Generate Chart", "📝 Code Examples", "📊 Dataset Preview"])
-    
+
     with tab1:
         st.header("Generate Chart from Data")
         st.markdown("Enter Python code to generate charts. The code will run safely in Docker.")
-        
+
         # Code input - use a better default example if customer_data.csv is selected
         if selected_dataset == "customer_data.csv":
             default_code = """import pandas as pd
@@ -221,14 +223,14 @@ plt.title('Chart Title')
 plt.savefig('temp_code_files/chart.png')
 plt.show()
 """
-        
+
         user_code = st.text_area(
             "Python Code",
             value=st.session_state.get("code", default_code),
             height=300,
-            help="Write Python code to generate charts. Use matplotlib or seaborn."
+            help="Write Python code to generate charts. Use matplotlib or seaborn.",
         )
-        
+
         # Generate button
         if st.button("🚀 Execute Code & Generate Chart", type="primary", use_container_width=True):
             if not user_code:
@@ -237,36 +239,35 @@ plt.show()
                 with st.spinner("Executing code in Docker... This may take a moment..."):
                     try:
                         # Execute code using codibox
-                        result = executor.execute(
-                            code=user_code,
-                            input_files=[selected_info["file_path"]]
-                        )
-                        
+                        result = executor.execute(code=user_code, input_files=[selected_info["file_path"]])
+
                         # Display results
                         if result.success:
                             st.success("✅ Code executed successfully!")
-                            
+
                             # Show images
                             if result.images:
                                 st.subheader("📊 Generated Charts")
                                 for img_path in result.images:
                                     st.image(img_path, use_container_width=True)
                             else:
-                                st.info("No images were generated. Make sure to save charts with `plt.savefig('temp_code_files/chart.png')`")
-                            
+                                st.info(
+                                    "No images were generated. Make sure to save charts with `plt.savefig('temp_code_files/chart.png')`"
+                                )
+
                             # Show execution output
                             if result.markdown:
                                 with st.expander("📄 View Execution Output"):
                                     # Process markdown to embed images
                                     processed_markdown = processor.process_markdown(result.markdown)
                                     st.markdown(processed_markdown, unsafe_allow_html=True)
-                            
+
                             # Show CSV files if generated
                             if result.csv_files:
                                 st.subheader("📁 Generated Files")
                                 for csv_file in result.csv_files:
                                     st.write(f"  - {csv_file}")
-                            
+
                             # Show execution time
                             if result.execution_time:
                                 st.caption(f"⏱️ Execution time: {result.execution_time:.2f} seconds")
@@ -277,15 +278,15 @@ plt.show()
                             if result.markdown:
                                 with st.expander("📄 View Error Details"):
                                     st.markdown(result.markdown)
-                    
+
                     except Exception as e:
                         st.error(f"Error: {str(e)}")
                         st.exception(e)
-    
+
     with tab2:
         st.header("Code Examples")
         st.markdown("Click any example to use it in the Chart Generator")
-        
+
         examples = {
             "Histogram": """import pandas as pd
 import matplotlib.pyplot as plt
@@ -344,35 +345,35 @@ if len(numeric_df.columns) > 1:
     plt.tight_layout()
     plt.savefig('temp_code_files/heatmap.png')
     plt.close()
-"""
+""",
         }
-        
+
         selected_info = next(d for d in datasets if d["name"] == selected_dataset)
-        first_col = selected_info['column_names'][0] if selected_info['column_names'] else 'column'
-        
+        first_col = selected_info["column_names"][0] if selected_info["column_names"] else "column"
+
         for example_name, example_code in examples.items():
             col1, col2 = st.columns([4, 1])
             with col1:
                 st.write(f"**{example_name}**")
                 # Escape braces in f-strings by doubling them, then format with dataset and first_col
-                formatted_code = example_code.replace('{dataset}', selected_dataset).replace('{first_col}', first_col)
+                formatted_code = example_code.replace("{dataset}", selected_dataset).replace("{first_col}", first_col)
                 st.code(formatted_code, language="python")
             with col2:
                 if st.button("Use", key=f"example_{example_name}"):
-                    formatted_code = example_code.replace('{dataset}', selected_dataset).replace('{first_col}', first_col)
+                    formatted_code = example_code.replace("{dataset}", selected_dataset).replace("{first_col}", first_col)
                     st.session_state.code = formatted_code
                     st.rerun()
-    
+
     with tab3:
         st.header("Dataset Preview")
-        
+
         # Load and display dataset
         try:
             df = pd.read_csv(selected_info["file_path"])
-            
+
             st.subheader(f"Preview: {selected_dataset}")
             st.dataframe(df.head(20), use_container_width=True)
-            
+
             # Statistics
             col1, col2, col3 = st.columns(3)
             with col1:
@@ -381,29 +382,32 @@ if len(numeric_df.columns) > 1:
                 st.metric("Total Columns", len(df.columns))
             with col3:
                 st.metric("Memory Usage", f"{df.memory_usage(deep=True).sum() / 1024:.2f} KB")
-            
+
             # Data types
             st.subheader("Data Types")
-            dtype_df = pd.DataFrame({
-                "Column": df.columns,
-                "Type": [str(dtype) for dtype in df.dtypes],
-                "Non-Null Count": df.count().values,
-                "Null Count": df.isnull().sum().values
-            })
+            dtype_df = pd.DataFrame(
+                {
+                    "Column": df.columns,
+                    "Type": [str(dtype) for dtype in df.dtypes],
+                    "Non-Null Count": df.count().values,
+                    "Null Count": df.isnull().sum().values,
+                }
+            )
             st.dataframe(dtype_df, use_container_width=True)
-            
+
             # Basic statistics for numeric columns
-            numeric_cols = df.select_dtypes(include=['number']).columns
+            numeric_cols = df.select_dtypes(include=["number"]).columns
             if len(numeric_cols) > 0:
                 st.subheader("Numeric Statistics")
                 st.dataframe(df[numeric_cols].describe(), use_container_width=True)
-        
+
         except Exception as e:
             st.error(f"Error loading dataset: {str(e)}")
+
 
 if __name__ == "__main__":
     # Initialize session state
     if "code" not in st.session_state:
         st.session_state.code = ""
-    
+
     main()
