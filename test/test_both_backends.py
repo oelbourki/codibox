@@ -23,8 +23,8 @@ except ImportError:
         from codibox import CodeExecutor
     except ImportError as e:
         print(f"❌ Failed to import codibox: {e}")
-        print(f"\n💡 Please install codibox first:")
-        print(f"   pip install -e .")
+        print("\n💡 Please install codibox first:")
+        print("   pip install -e .")
         print(f"   Or ensure you're in the correct directory: {parent_dir}")
         sys.exit(1)
 
