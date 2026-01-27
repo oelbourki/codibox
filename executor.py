@@ -871,14 +871,14 @@ class CodeExecutor:
 
         if not docker_dir.exists():
             raise FileNotFoundError(
-                f"Docker directory not found at {docker_dir}. " "Make sure the docker folder is included in the package."
+                f"Docker directory not found at {docker_dir}. Make sure the docker folder is included in the package."
             )
 
         dockerfile_path = docker_dir / "Dockerfile"
         requirements_path = docker_dir / "requirements.txt"
 
         if not dockerfile_path.exists() or not requirements_path.exists():
-            raise FileNotFoundError(f"Docker files not found in {docker_dir}. " "Required files: Dockerfile, requirements.txt")
+            raise FileNotFoundError(f"Docker files not found in {docker_dir}. Required files: Dockerfile, requirements.txt")
 
         try:
             # Check if container already exists

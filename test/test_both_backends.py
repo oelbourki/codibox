@@ -79,9 +79,9 @@ print(f"Y range: {y.min():.2f} to {y.max():.2f}")
 
 def test_backend(backend_name: str, backend: str, auto_install_deps: bool = True):
     """Test a specific backend."""
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"Testing {backend_name} Backend (backend='{backend}')")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     try:
         # Create executor

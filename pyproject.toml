@@ -45,6 +45,8 @@ Repository = "https://github.com/otmane-elbourki/codibox"
 [tool.ruff]
 line-length = 127
 target-version = "py310"
+
+[tool.ruff.lint]
 select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
