@@ -670,7 +670,3 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - **PyPI**: https://pypi.org/project/codibox/
 - **GitHub**: https://github.com/otmane-elbourki/codibox
 - **Issues**: https://github.com/otmane-elbourki/codibox/issues
-
----
-
-**Version:** 1.0.3
