@@ -115,19 +115,12 @@ if not check_docker_container():
         """
     **To fix this:**
 
-    1. Setup Docker container:
+    1. Build the image and start the container, from the repository root:
        ```bash
-       docker run -d --name sandbox --network none --cap-drop all \\
-         --pids-limit 124 --tmpfs /tmp:rw,size=124M \\
-         python:3.10-slim sleep infinity
+       ./examples/setup_example.sh
        ```
 
-    2. Install required packages in container:
-       ```bash
-       docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
-       ```
-
-    3. Or check if container exists:
+    2. Or check if container exists:
        ```bash
        docker ps -a | grep sandbox
        docker start sandbox

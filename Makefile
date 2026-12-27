@@ -13,7 +13,7 @@ install-dev: ## Install package with dev dependencies
 	pre-commit install
 
 test: ## Run tests
-	python test/test_both_backends.py
+	pytest
 
 lint: ## Run linting checks with ruff
 	ruff check .

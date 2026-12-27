@@ -30,15 +30,12 @@ if docker ps -a | grep -q sandbox; then
     fi
 else
     echo "📦 Creating container 'sandbox'..."
+    docker build -t python_sandbox:latest "$(dirname "$0")/../docker" || exit 1
     docker run -d --name sandbox --network none --cap-drop all \
       --pids-limit 124 --tmpfs /tmp:rw,size=124M \
-      python:3.10-slim sleep infinity
+      python_sandbox:latest sleep infinity || exit 1
     echo "✅ Container created"
 fi
-
-echo ""
-echo "📥 Installing packages in container..."
-docker exec sandbox pip install -q pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
 
 echo ""
 echo "=================================="

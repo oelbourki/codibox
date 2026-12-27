@@ -30,13 +30,11 @@ pip install streamlit pandas codibox
 ### 2. Setup Docker Container
 
 ```bash
-# Create container
+# Run from the repository root. Packages go into the image: the container has no network.
+docker build -t python_sandbox:latest docker/
 docker run -d --name sandbox --network none --cap-drop all \
   --pids-limit 124 --tmpfs /tmp:rw,size=124M \
-  python:3.10-slim sleep infinity
-
-# Install packages
-docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
+  python_sandbox:latest sleep infinity
 ```
 
 Or use the setup script from the parent directory:
@@ -99,11 +97,11 @@ Your code should:
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv('data.csv')
+df = pd.read_csv("data.csv")
 plt.figure(figsize=(10, 6))
-df['column_name'].hist(bins=20)
-plt.title('Distribution')
-plt.savefig('temp_code_files/chart.png')
+df["column_name"].hist(bins=20)
+plt.title("Distribution")
+plt.savefig("temp_code_files/chart.png")
 plt.show()
 ```
 
@@ -113,10 +111,10 @@ plt.show()
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv('data.csv')
+df = pd.read_csv("data.csv")
 plt.figure(figsize=(10, 6))
-plt.scatter(df['x'], df['y'])
-plt.savefig('temp_code_files/chart.png')
+plt.scatter(df["x"], df["y"])
+plt.savefig("temp_code_files/chart.png")
 plt.show()
 ```
 

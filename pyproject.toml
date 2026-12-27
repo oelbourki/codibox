@@ -12,7 +12,7 @@ codibox = ["docker/*", "docker/**/*"]
 
 [project]
 name = "codibox"
-version = "1.3.0"
+version = "1.3.1"
 description = "A reusable package for executing Python code in Docker containers and extracting charts/images"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -39,16 +39,25 @@ dependencies = []
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
+    "pandas",
+    "matplotlib",
+    "jupyter",
+    "nbconvert",
+    "ipynb-py-convert",
     "ruff>=0.1.0",
     "mypy>=1.0.0",
     "pre-commit>=3.0.0",
 ]
 
 [project.urls]
-Homepage = "https://github.com/otmane-elbourki/codibox"
-Documentation = "https://github.com/otmane-elbourki/codibox#readme"
-Repository = "https://github.com/otmane-elbourki/codibox"
-"Bug Reports" = "https://github.com/otmane-elbourki/codibox/issues"
+Homepage = "https://github.com/oelbourki/codibox"
+Documentation = "https://github.com/oelbourki/codibox#readme"
+Repository = "https://github.com/oelbourki/codibox"
+"Bug Reports" = "https://github.com/oelbourki/codibox/issues"
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+markers = ["docker: needs a running sandbox container"]
 
 [tool.ruff]
 line-length = 127

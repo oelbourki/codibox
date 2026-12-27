@@ -90,3 +90,30 @@ pre-commit run --all-files
 ## Questions?
 
 Feel free to open an issue for questions or discussions!
+
+## Releasing a New Version
+
+1. **Bump version**:
+   ```bash
+   make bump-patch   # 1.1.0 -> 1.1.1
+   make bump-minor   # 1.1.0 -> 1.2.0
+   make bump-major   # 1.1.0 -> 2.0.0
+   ```
+
+2. **Commit and tag**:
+   ```bash
+   git commit -am "Bump version to X.Y.Z"
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
+   git push && git push --tags
+   ```
+
+3. **Create GitHub Release**:
+   - Go to GitHub → Releases → Draft new release
+   - Select the tag (vX.Y.Z)
+   - Add release notes
+   - Publish (triggers automatic PyPI publish)
+
+**Version Numbering**: Follow [Semantic Versioning](https://semver.org/)
+- **MAJOR** (X.0.0): Breaking changes
+- **MINOR** (0.X.0): New features, backward compatible
+- **PATCH** (0.0.X): Bug fixes, backward compatible

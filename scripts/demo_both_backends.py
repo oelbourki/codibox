@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script for Codibox - Demonstrates both Docker and Host backends
+Demo script for Codibox: runs both Docker and Host backends
 
 This script tests the same code execution on both backends and compares results.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 try:
     from codibox import CodeExecutor
 except ImportError:
-    # If not installed, use source code (go up one level from test/ to root)
+    # If not installed, use source code (go up one level from scripts/ to root)
     script_dir = Path(__file__).parent.absolute()
     parent_dir = script_dir.parent  # Go up one level to codibox root
     if str(parent_dir) not in sys.path:
