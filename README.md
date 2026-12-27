@@ -40,9 +40,9 @@ plt.savefig("temp_code_files/sales.png")
     input_files=["sales.csv"],
 )
 
-print(result.success)    # True
-print(result.images)     # ['/tmp/temp_code_files/sales.png']
-print(result.stderr)     # the traceback, if the code failed
+print(result.success)  # True
+print(result.images)  # ['/tmp/temp_code_files/sales.png']
+print(result.stderr)  # the traceback, if the code failed
 ```
 
 Save charts in `temp_code_files/`. Input files are placed next to the code, so it can open them by name.
