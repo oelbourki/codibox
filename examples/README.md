@@ -52,13 +52,11 @@ pip install streamlit pandas codibox
 ### 2. Setup Docker Container
 
 ```bash
-# Create and start Docker container
+# Run from the repository root. Packages go into the image: the container has no network.
+docker build -t python_sandbox:latest docker/
 docker run -d --name sandbox --network none --cap-drop all \
   --pids-limit 124 --tmpfs /tmp:rw,size=124M \
-  python:3.10-slim sleep infinity
-
-# Install required packages in container
-docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
+  python_sandbox:latest sleep infinity
 ```
 
 ### 3. Add Sample Datasets (Optional)
@@ -120,13 +118,11 @@ The examples require a Docker container named "sandbox". Here's how to set it up
 ### Quick Setup
 
 ```bash
-# Create container
+# Run from the repository root. Packages go into the image: the container has no network.
+docker build -t python_sandbox:latest docker/
 docker run -d --name sandbox --network none --cap-drop all \
   --pids-limit 124 --tmpfs /tmp:rw,size=124M \
-  python:3.10-slim sleep infinity
-
-# Install packages
-docker exec sandbox pip install pandas matplotlib seaborn jupyter nbconvert ipynb-py-convert
+  python_sandbox:latest sleep infinity
 ```
 
 ### Verify Container
